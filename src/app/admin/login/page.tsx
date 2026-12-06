@@ -56,6 +56,13 @@ export default function LoginPage() {
           <p className="font-semibold text-neutral-600">Cuenta de prueba:</p>
           <p>• test@test.com / 123456 — Administrador</p>
         </div>
+
+        <p className="mt-4 text-center text-sm text-neutral-500">
+          ¿No tienes cuenta?{" "}
+          <Link href="/registro" className="font-semibold text-[#E8552A] hover:underline">
+            Regístrate gratis →
+          </Link>
+        </p>
       </div>
     </main>
   );
