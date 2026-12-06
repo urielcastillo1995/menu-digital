@@ -1,22 +1,11 @@
 /**
- * Cron endpoint: runs daily to handle subscription lifecycle.
- *
- * Triggered by Vercel Cron (see vercel.json) or any external scheduler.
- * Secret: requires CRON_SECRET header to prevent unauthorized calls.
+ * Cron endpoint: runs daily at 9am (see vercel.json).
+ * Secret: CRON_SECRET env var (Authorization: Bearer or x-cron-secret header).
  *
  * Actions:
- * 1. Warn: notify restaurant owners via email + WhatsApp 3 days before expiry
- * 2. Limited: set status="limited" within 5-day grace period
+ * 1. Warn: send email 3 days before expiry (via Resend if RESEND_API_KEY is set)
+ * 2. Limited: set status="limited" on day 0 (5-day grace period starts)
  * 3. Suspend: set active=false after 5-day grace period
- *
- * WhatsApp providers (uses whichever env vars are set):
- *   - Twilio: TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_WHATSAPP_FROM
- *   - Meta Cloud API: META_WHATSAPP_TOKEN + META_WHATSAPP_PHONE_NUMBER_ID
- *
- * Email provider:
- *   - Resend: RESEND_API_KEY
- *
- * Phone number pulled from restaurants.phone. If missing, WhatsApp is skipped.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -46,7 +35,7 @@ export async function GET(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: "no db" }, { status: 500 });
 
   const now = new Date();
-  const results = { warned: 0, suspended: 0, emailsSent: 0, whatsappSent: 0, errors: [] as string[] };
+  const results = { warned: 0, suspended: 0, emailsSent: 0, errors: [] as string[] };
 
   const { data: subs, error } = await admin
     .from("subscriptions")
@@ -83,74 +72,36 @@ export async function GET(req: NextRequest) {
       await admin.from("subscriptions").update({ status: "limited" }).eq("restaurant_id", sub.restaurant_id);
     }
 
-    // === Warn: 3 days before expiry ===
+    // === Warn: 3 days before expiry — send email ===
     if (daysLeft >= 0 && daysLeft <= WARN_DAYS) {
       const [staffResult, restaurantResult] = await Promise.all([
-        admin
-          .from("staff")
-          .select("email, name")
-          .eq("restaurant_id", sub.restaurant_id)
-          .eq("role", "RESTAURANT_ADMIN")
-          .limit(1)
-          .maybeSingle(),
-        admin
-          .from("restaurants")
-          .select("name, phone")
-          .eq("id", sub.restaurant_id)
-          .maybeSingle(),
+        admin.from("staff").select("email, name").eq("restaurant_id", sub.restaurant_id)
+          .eq("role", "RESTAURANT_ADMIN").limit(1).maybeSingle(),
+        admin.from("restaurants").select("name").eq("id", sub.restaurant_id).maybeSingle(),
       ]);
 
       const staff = staffResult.data;
-      const restaurant = restaurantResult.data;
       if (!staff) continue;
 
-      const ctx = {
-        name: staff.name,
+      const sent = await sendEmail({
         email: staff.email,
-        phone: restaurant?.phone ?? null,
-        restaurantName: restaurant?.name ?? "tu restaurante",
+        name: staff.name,
+        restaurantName: restaurantResult.data?.name ?? "tu restaurante",
         daysLeft,
         expiryDate: expiry.toLocaleDateString("es-MX"),
-      };
+      });
 
-      const [emailOk, waOk] = await Promise.allSettled([
-        sendEmail(ctx),
-        sendWhatsApp(ctx),
-      ]);
-
-      if (emailOk.status === "fulfilled" && emailOk.value) results.emailsSent++;
-      if (waOk.status === "fulfilled" && waOk.value) results.whatsappSent++;
+      if (sent) results.emailsSent++;
       results.warned++;
     }
   }
 
-  return NextResponse.json({
-    ok: true,
-    runAt: now.toISOString(),
-    ...results,
-  });
+  return NextResponse.json({ ok: true, runAt: now.toISOString(), ...results });
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-interface NotifyCtx {
-  name: string;
-  email: string;
-  phone: string | null;
-  restaurantName: string;
-  daysLeft: number;
-  expiryDate: string;
-}
-
-function normalizePhone(phone: string): string {
-  let digits = phone.replace(/\D/g, "");
-  if (digits.length === 10) digits = "52" + digits; // default MX country code
-  return digits;
-}
-
-// ─── Email (Resend) ───────────────────────────────────────────────────────────
-
-async function sendEmail({ email, name, restaurantName, daysLeft, expiryDate }: NotifyCtx): Promise<boolean> {
+async function sendEmail({ email, name, restaurantName, daysLeft, expiryDate }: {
+  email: string; name: string; restaurantName: string; daysLeft: number; expiryDate: string;
+}): Promise<boolean> {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) {
     console.log(`[CRON:email] Sin RESEND_API_KEY — ${email} (${restaurantName}, ${daysLeft}d)`);
@@ -184,96 +135,5 @@ async function sendEmail({ email, name, restaurantName, daysLeft, expiryDate }: 
     headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: "Salur <noreply@salur.app>", to: email, subject, html }),
   });
-  return res.ok;
-}
-
-// ─── WhatsApp ─────────────────────────────────────────────────────────────────
-
-async function sendWhatsApp(ctx: NotifyCtx): Promise<boolean> {
-  if (!ctx.phone) {
-    console.log(`[CRON:whatsapp] Sin teléfono — ${ctx.restaurantName}`);
-    return false;
-  }
-
-  const phone = normalizePhone(ctx.phone);
-  if (phone.length < 10) {
-    console.log(`[CRON:whatsapp] Teléfono inválido: ${ctx.phone}`);
-    return false;
-  }
-
-  // Try Twilio first, then Meta Cloud API
-  if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
-    return sendWhatsAppTwilio(phone, ctx);
-  }
-  if (process.env.META_WHATSAPP_TOKEN && process.env.META_WHATSAPP_PHONE_NUMBER_ID) {
-    return sendWhatsAppMeta(phone, ctx);
-  }
-
-  console.log(`[CRON:whatsapp] Sin credenciales (TWILIO_* o META_WHATSAPP_*) — ${ctx.restaurantName} → ${phone}`);
-  return false;
-}
-
-async function sendWhatsAppTwilio(phone: string, { name, restaurantName, daysLeft, expiryDate }: NotifyCtx): Promise<boolean> {
-  const sid = process.env.TWILIO_ACCOUNT_SID!;
-  const token = process.env.TWILIO_AUTH_TOKEN!;
-  const from = process.env.TWILIO_WHATSAPP_FROM ?? "whatsapp:+14155238886"; // Twilio sandbox default
-
-  const body = daysLeft <= 1
-    ? `⚠️ Hola ${name}, tu suscripción de *${restaurantName}* vence *mañana* (${expiryDate}).\n\nRenueva en: ${APP_URL}/admin\n\nTienes 5 días de tolerancia después del vencimiento. — Equipo Salur`
-    : `🔔 Hola ${name}, tu suscripción de *${restaurantName}* vence en *${daysLeft} días* (${expiryDate}).\n\nRenueva en: ${APP_URL}/admin\n\n— Equipo Salur`;
-
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,
-    {
-      method: "POST",
-      headers: {
-        "Authorization": "Basic " + Buffer.from(`${sid}:${token}`).toString("base64"),
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        From: from,
-        To: `whatsapp:+${phone}`,
-        Body: body,
-      }),
-    }
-  );
-  if (!res.ok) {
-    const err = await res.text();
-    console.error(`[CRON:whatsapp:twilio] Error ${res.status}: ${err}`);
-  }
-  return res.ok;
-}
-
-async function sendWhatsAppMeta(phone: string, { name, restaurantName, daysLeft, expiryDate }: NotifyCtx): Promise<boolean> {
-  const token = process.env.META_WHATSAPP_TOKEN!;
-  const phoneNumberId = process.env.META_WHATSAPP_PHONE_NUMBER_ID!;
-
-  // Uses a free-form text message (requires 24h conversation window open,
-  // or a pre-approved template for first contact).
-  // For production, use a registered template via template.name.
-  const body = daysLeft <= 1
-    ? `⚠️ Hola ${name}, tu suscripción de *${restaurantName}* vence *mañana* (${expiryDate}). Renueva en: ${APP_URL}/admin. Tienes 5 días de tolerancia. — Equipo Salur`
-    : `🔔 Hola ${name}, tu suscripción de *${restaurantName}* vence en *${daysLeft} días* (${expiryDate}). Renueva en: ${APP_URL}/admin. — Equipo Salur`;
-
-  const res = await fetch(
-    `https://graph.facebook.com/v19.0/${phoneNumberId}/messages`,
-    {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: phone,
-        type: "text",
-        text: { body },
-      }),
-    }
-  );
-  if (!res.ok) {
-    const err = await res.text();
-    console.error(`[CRON:whatsapp:meta] Error ${res.status}: ${err}`);
-  }
   return res.ok;
 }

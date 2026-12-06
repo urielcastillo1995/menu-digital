@@ -141,6 +141,32 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
     setLoading(null);
   }
 
+  async function sendWhatsAppReminder(row: RestaurantRow) {
+    const phone = row.restaurant.phone;
+    if (!phone) { alert("Este restaurante no tiene teléfono registrado."); return; }
+    const days = daysToExpiry(row.sub);
+    const expiryDate = row.sub.nextBilling
+      ? new Date(row.sub.nextBilling).toLocaleDateString("es-MX")
+      : "próximamente";
+    setLoading(row.restaurant.id + "-wa");
+    const res = await fetch("/api/super-admin/notify-whatsapp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        restaurantId: row.restaurant.id,
+        phone,
+        ownerName: row.ownerName ?? "Propietario",
+        restaurantName: row.restaurant.name,
+        daysLeft: days ?? 0,
+        expiryDate,
+      }),
+    });
+    setLoading(null);
+    const data = await res.json() as { ok?: boolean; error?: string };
+    if (data.ok) alert("✅ WhatsApp enviado correctamente");
+    else alert("❌ Error: " + (data.error ?? "No se pudo enviar"));
+  }
+
   async function extendSub(row: RestaurantRow, days: number) {
     const restaurantId = row.restaurant.id;
     setLoading(restaurantId + "-extend");
@@ -378,6 +404,14 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
                             <button onClick={() => extendSub(row, 365)} disabled={loading === row.restaurant.id + "-extend"}
                               className="rounded-lg bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
                               +1 año
+                            </button>
+                            <button
+                              onClick={() => sendWhatsAppReminder(row)}
+                              disabled={loading === row.restaurant.id + "-wa"}
+                              title={row.restaurant.phone ? `WhatsApp a ${row.restaurant.phone}` : "Sin teléfono registrado"}
+                              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${row.restaurant.phone ? "bg-green-50 text-green-700 hover:bg-green-100" : "bg-neutral-100 text-neutral-400 cursor-not-allowed"}`}
+                            >
+                              {loading === row.restaurant.id + "-wa" ? "…" : "📲 WA"}
                             </button>
                             {!row.restaurant.active && (
                               <button onClick={() => toggleSuspend(row)} disabled={loading === row.restaurant.id}
