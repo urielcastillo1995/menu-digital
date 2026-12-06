@@ -1,0 +1,10 @@
+{
+  "name": "Salur — Descubre, elige y disfruta",
+  "short_name": "Salur",
+  "description": "Salur: menú digital mobile-first. Descubre, elige y disfruta: explora, pide y paga desde tu mesa.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#E8552A",
+  "icons": []
+}

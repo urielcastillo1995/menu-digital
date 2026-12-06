@@ -1,0 +1,268 @@
+// ---------------------------------------------------------------------------
+// Domain model — mirrors the Supabase schema (see supabase/schema.sql).
+// Used across demo mode (seed data) and live mode (Supabase).
+// ---------------------------------------------------------------------------
+
+export type Locale = "es" | "en" | "fr" | "de" | "pt";
+export const LOCALES: Locale[] = ["es", "en", "fr", "de", "pt"];
+
+export type CurrencyCode = "MXN" | "USD" | "EUR" | "CAD" | "GBP" | "BRL";
+
+export type PlanId = "basico" | "pro" | "premium";
+export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "limited";
+export type BillingPeriod = "monthly" | "annual";
+
+export type Role = "SUPER_ADMIN" | "RESTAURANT_ADMIN" | "STAFF";
+
+export type OrderType = "dine_in" | "pickup" | "delivery";
+export type OrderStatus = "pending_confirmation" | "received" | "preparing" | "ready" | "delivered" | "canceled";
+export type PaymentMethod = "card" | "transfer" | "cash" | "cod"; // cod = cash/card on delivery
+export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
+export type PaymentProcessor = "stripe" | "mercadopago" | "manual";
+
+export type Allergen =
+  | "gluten"
+  | "nuts"
+  | "dairy"
+  | "egg"
+  | "soy"
+  | "shellfish"
+  | "fish";
+
+export type DietTag = "vegetarian" | "vegan" | "gluten_free" | "nut_free" | "spicy";
+
+export type Badge = "best_seller" | "chef_recommended" | "new";
+
+/**
+ * Upsell / combo option the diner can choose when adding a product.
+ * e.g. "Hazlo combo" (+$45) with papas + refresco. `price` is the surcharge
+ * added on top of the product's base price; `productIds` are the included
+ * products (for display and linkage).
+ */
+export interface UpsellOption {
+  id: string;
+  name: I18nText;
+  price: number;
+  productIds: string[];
+}
+
+/** Translatable text: a map of locale -> string. `es` is always the base. */
+export type I18nText = Partial<Record<Locale, string>> & { es: string };
+
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+export interface DayHours {
+  closed: boolean;
+  open: string; // "13:00"
+  close: string; // "23:00"
+}
+export type WeeklyHours = Record<Weekday, DayHours>;
+
+export interface Brand {
+  logoUrl?: string;
+  bannerUrl?: string;
+  primaryColor: string; // hex, drives --brand
+  accentColor?: string;
+  fontFamily?: string;
+  description?: I18nText;
+  hoursWeekly?: WeeklyHours; // structured opening hours (stored in brand jsonb)
+  transfer?: { bank?: string; clabe?: string; holder?: string }; // datos para pago por transferencia
+  payments?: { transfer?: boolean; card?: boolean }; // métodos de pago habilitados (efectivo siempre)
+  cardProcessor?: "mercadopago" | "stripe"; // which processor handles card payments
+  mpPublicKey?: string; // Mercado Pago public key (NOT secret) — used by the embedded card form
+  stripePublicKey?: string; // Stripe publishable key (NOT secret) — used by the embedded card form
+  menuConfig?: MenuConfig; // customización de etiquetas del menú (secciones + opciones)
+  promos?: string[]; // hasta 3 imágenes para el carrusel de promociones en el menú
+}
+
+/** A custom menu tag the owner can edit (diet, allergen or badge). Label in es. */
+export interface TagDef {
+  key: string;
+  emoji: string;
+  label: string;
+}
+
+export interface MenuConfig {
+  sections?: { spice?: boolean; diet?: boolean; allergens?: boolean; badges?: boolean };
+  diet?: TagDef[];      // when present, replaces the default diet list
+  allergens?: TagDef[];
+  badges?: TagDef[];
+}
+
+export interface Restaurant {
+  id: string;
+  slug: string; // subdomain / path identifier
+  name: string;
+  brand: Brand;
+  baseCurrency: CurrencyCode;
+  plan: PlanId;
+  processor?: PaymentProcessor;
+  address?: string;
+  phone?: string;
+  socials?: { instagram?: string; facebook?: string; whatsapp?: string };
+  hours?: string;
+  tipPresets: number[]; // e.g. [0, 10, 15, 20]
+  taxIncluded: boolean; // IVA incluido en precios
+  deliveryFee: number;
+  deliveryEtaMin?: number;
+  active: boolean;
+  /** True when the owner has saved a Mercado Pago access token (the token
+   *  itself is server-only and never sent to the client). */
+  mpConfigured?: boolean;
+  /** True when the owner has saved a Stripe secret key (server-only). */
+  stripeConfigured?: boolean;
+}
+
+export interface Category {
+  id: string;
+  restaurantId: string;
+  name: I18nText;
+  order: number;
+  visible?: boolean; // hide from the diner menu without deleting
+  schedule?: { start: string; end: string } | null; // only visible in this time window (HH:MM); null = always
+}
+
+export interface Product {
+  id: string;
+  restaurantId: string;
+  categoryId: string;
+  name: I18nText;
+  description: I18nText;
+  /** "includes" / ingredients shown on the back of the flip card */
+  ingredients: I18nText;
+  price: number; // in restaurant base currency
+  imageUrl?: string;
+  videoUrl?: string;
+  allergens: string[]; // tag keys (built-in or custom)
+  dietTags: string[];
+  badges: string[];
+  spiceLevel: 0 | 1 | 2 | 3;
+  available: boolean;
+  visible?: boolean; // hide from the diner menu without deleting
+  order: number;
+  upsells?: UpsellOption[]; // combos / extras offered at add-to-cart
+  suggestAtCheckout?: boolean; // offer this product when the table asks for the bill
+}
+
+export interface Table {
+  id: string;
+  restaurantId: string;
+  label: string; // "Mesa 5"
+  code: string; // QR code identifier
+}
+
+// --- Shared table ordering (varias personas en una mesa) -------------------
+
+/** One line a diner picked, mirrors the client cart line. */
+export interface TableItem {
+  productId: string;
+  upsellId?: string;
+  name: string;
+  unitPrice: number;
+  qty: number;
+  notes?: string;
+  forName?: string; // who the dish is for, when ordering on behalf of someone
+}
+
+export interface TableParticipant {
+  id: string;
+  name: string;
+  items: TableItem[];
+  ready: boolean;
+  joinedAt: string;
+}
+
+export type TableSessionStatus = "reserved" | "open" | "ordered" | "closed";
+
+export interface TableSession {
+  id: string;
+  restaurantId: string;
+  mesa: string; // the ?mesa= identifier from the QR
+  partySize: number; // how many people the first scanner said are at the table
+  status: TableSessionStatus; // open = ordering/eating, closed = bill requested
+  participants: TableParticipant[];
+  orderId?: string; // the latest combined order (legacy / convenience)
+  orderIds: string[]; // one order per round sent to the kitchen
+  history: TableItem[]; // every item sent across all rounds (forName = eater) — for the bill
+  arrivalTime?: string; // for a "reserved" table: when the party is expected
+  createdAt: string;
+}
+
+export interface OrderItem {
+  productId: string;
+  name: string; // snapshot in diner's locale
+  qty: number;
+  unitPrice: number; // snapshot at order time
+  notes?: string;
+}
+
+export interface Order {
+  id: string;
+  restaurantId: string;
+  type: OrderType;
+  status: OrderStatus;
+  items: OrderItem[];
+  subtotal: number;
+  tip: number;
+  deliveryFee: number;
+  total: number;
+  currency: CurrencyCode;
+  tableLabel?: string;
+  pickupTime?: string; // for pickup: pickup time; for "comer aquí": arrival time
+  partySize?: number; // for "comer aquí" (dine_in) reservations: how many people
+  deliveryAddress?: string;
+  deliveryMapsUrl?: string; // "compartir mi ubicación" → Google Maps link
+  customerName?: string;
+  customerPhone?: string;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  processor: PaymentProcessor;
+  cancelReason?: string; // reason shown to the diner when Caja rejects the order
+  createdAt: string;
+}
+
+export interface Subscription {
+  restaurantId: string;
+  plan: PlanId;
+  period: BillingPeriod;
+  status: SubscriptionStatus;
+  trialStart?: string;
+  trialEnd?: string;
+  nextBilling?: string;
+}
+
+export interface AnalyticsEvent {
+  id: string;
+  restaurantId: string;
+  type: "view" | "filter" | "chat" | "add_to_cart" | "order";
+  productId?: string;
+  payload?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface StaffUser {
+  id: string;
+  restaurantId: string;
+  email: string;
+  name: string;
+  role: Role;
+  /** Section keys this staff member may access (see lib/permissions). Empty for admins (they see all). */
+  permissions: string[];
+}
+
+// --- Plan definitions (business model) -------------------------------------
+
+export interface PlanDef {
+  id: PlanId;
+  name: string;
+  priceMonthly: number; // MXN, tentative
+  priceAnnual: number; // MXN/yr
+  maxProducts: number | null; // null = unlimited
+  video: boolean;
+  languages: number;
+  currencyConverter: boolean;
+  chatbot: "none" | "basic" | "advanced";
+  analytics: "basic" | "full" | "export";
+  branches: number | "multi";
+  customDomain: boolean;
+  support: string;
+}

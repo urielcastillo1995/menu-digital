@@ -1,0 +1,172 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { formatMoney } from "@/lib/currency";
+import type { CurrencyCode, OrderType } from "@/lib/types";
+
+const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const WD = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const PAY_LABEL: Record<string, string> = { cash: "💵 Efectivo", transfer: "🏦 Transferencia", card: "💳 Tarjeta", cod: "🛵 Al entregar" };
+const TYPES: [OrderType, string][] = [["dine_in", "🍽️ En mesa"], ["pickup", "🥡 Para llevar"], ["delivery", "🛵 A domicilio"]];
+
+interface OrderLite {
+  createdAt: string;
+  total: number;
+  type: OrderType;
+  paymentMethod: string;
+  items: { name: string; qty: number }[];
+}
+
+export default function AnalyticsDashboard({ orders, currency }: { orders: OrderLite[]; currency: CurrencyCode }) {
+  const now = new Date();
+  const money = (n: number) => formatMoney(n, currency);
+
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth());
+  const [selDay, setSelDay] = useState(now.getDate());
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const data = useMemo(() => {
+    const days = Array.from({ length: daysInMonth }, () => ({
+      total: 0, count: 0,
+      type: { dine_in: 0, pickup: 0, delivery: 0 } as Record<string, number>,
+      products: new Map<string, number>(),
+    }));
+    let total = 0, count = 0;
+    const typeTotals: Record<string, number> = { dine_in: 0, pickup: 0, delivery: 0 };
+    const payTotals: Record<string, number> = {};
+    const monthProducts = new Map<string, number>();
+    for (const o of orders) {
+      const d = new Date(o.createdAt);
+      if (isNaN(d.getTime()) || d.getFullYear() !== year || d.getMonth() !== month) continue;
+      const b = days[d.getDate() - 1];
+      b.total += o.total; b.count++;
+      b.type[o.type] = (b.type[o.type] ?? 0) + 1;
+      for (const it of o.items) {
+        b.products.set(it.name, (b.products.get(it.name) ?? 0) + it.qty);
+        monthProducts.set(it.name, (monthProducts.get(it.name) ?? 0) + it.qty);
+      }
+      total += o.total; count++;
+      typeTotals[o.type] = (typeTotals[o.type] ?? 0) + 1;
+      payTotals[o.paymentMethod] = (payTotals[o.paymentMethod] ?? 0) + 1;
+    }
+    return { days, total, count, typeTotals, payTotals };
+  }, [orders, year, month, daysInMonth]);
+
+  const maxDay = Math.max(1, ...data.days.map((d) => d.total));
+  const day = Math.min(selDay, daysInMonth);
+  const b = data.days[day - 1];
+  const topProducts = [...b.products.entries()].sort((a, c) => c[1] - a[1]).slice(0, 4);
+  const dayLabel = `${WD[new Date(year, month, day).getDay()]} ${day} de ${MONTHS[month]}`;
+
+  const payEntries = Object.entries(data.payTotals).sort((a, c) => c[1] - a[1]);
+  const payMax = Math.max(1, ...payEntries.map(([, n]) => n));
+
+  const shift = (delta: number) => {
+    const d = new Date(year, month + delta, 1);
+    setYear(d.getFullYear());
+    setMonth(d.getMonth());
+  };
+
+  return (
+    <div className="mt-5 space-y-4">
+      {/* Month navigator */}
+      <div className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
+        <button onClick={() => shift(-1)} className="grid h-9 w-9 place-items-center rounded-full border border-neutral-200 text-lg hover:bg-neutral-50">◀</button>
+        <div className="text-center">
+          <p className="text-base font-bold">{MONTHS[month]} {year}</p>
+          <p className="text-xs text-neutral-500">{money(data.total)} · {data.count} pedido{data.count === 1 ? "" : "s"}</p>
+        </div>
+        <button onClick={() => shift(1)} className="grid h-9 w-9 place-items-center rounded-full border border-neutral-200 text-lg hover:bg-neutral-50">▶</button>
+      </div>
+
+      {/* Daily bars */}
+      <div className="rounded-2xl bg-white p-5 shadow-sm">
+        <h2 className="mb-3 font-semibold">Ventas por día</h2>
+        {data.count === 0 ? (
+          <p className="py-6 text-center text-sm text-neutral-400">Sin pedidos en {MONTHS[month]} {year}.</p>
+        ) : (
+          <div className="flex h-28 items-end gap-[2px]">
+            {data.days.map((dd, i) => {
+              const dn = i + 1;
+              const on = dn === day;
+              return (
+                <button key={dn} type="button" onClick={() => setSelDay(dn)} className="flex flex-1 flex-col items-center gap-1" title={`${dn}: ${money(dd.total)}`}>
+                  <div className="flex w-full flex-1 items-end">
+                    <div className="w-full rounded-t transition-all" style={{ height: `${Math.max(2, (dd.total / maxDay) * 100)}%`, background: on ? "#E8552A" : "rgba(232,85,42,0.35)" }} />
+                  </div>
+                  <span className={`text-[8px] ${on ? "font-bold text-[#E8552A]" : "text-neutral-400"}`}>{dn}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Selected day detail */}
+        <div className="rounded-2xl bg-white p-5 shadow-sm">
+          <h2 className="font-semibold">Detalle del día</h2>
+          <p className="text-xs capitalize text-neutral-400">{dayLabel}</p>
+          <p className="mt-2 text-3xl font-black">{money(b.total)}</p>
+          <p className="text-xs text-neutral-500">{b.count} pedido{b.count === 1 ? "" : "s"}</p>
+
+          <p className="mt-4 text-xs font-semibold text-neutral-400">MÁS PEDIDOS DEL DÍA</p>
+          {topProducts.length === 0 ? (
+            <p className="mt-1 text-sm text-neutral-400">Sin pedidos este día.</p>
+          ) : (
+            <ol className="mt-1 space-y-1 text-sm">
+              {topProducts.map(([name, qty], i) => (
+                <li key={name} className="flex justify-between">
+                  <span className="truncate"><span className="text-neutral-400">{i + 1}.</span> {name}</span>
+                  <span className="font-semibold">{qty}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <p className="mt-4 text-xs font-semibold text-neutral-400">TIPO DE PEDIDO DEL DÍA</p>
+          <div className="mt-1 flex flex-wrap gap-2 text-sm">
+            {TYPES.map(([k, label]) => (
+              <span key={k} className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs">{label}: <b>{b.type[k] ?? 0}</b></span>
+            ))}
+          </div>
+        </div>
+
+        {/* Month summary: payments + types */}
+        <div className="rounded-2xl bg-white p-5 shadow-sm">
+          <h2 className="font-semibold">Resumen de {MONTHS[month]}</h2>
+
+          <p className="mt-3 text-xs font-semibold text-neutral-400">MÉTODOS DE PAGO</p>
+          {payEntries.length === 0 ? (
+            <p className="mt-1 text-sm text-neutral-400">Sin datos.</p>
+          ) : (
+            <ul className="mt-1 space-y-2">
+              {payEntries.map(([k, n]) => (
+                <li key={k}>
+                  <div className="flex justify-between text-sm"><span>{PAY_LABEL[k] ?? k}</span><span className="font-semibold">{n} ({Math.round((n / data.count) * 100)}%)</span></div>
+                  <div className="mt-1 h-2 rounded-full bg-neutral-100"><div className="h-2 rounded-full bg-[#E8552A]" style={{ width: `${(n / payMax) * 100}%` }} /></div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <p className="mt-4 text-xs font-semibold text-neutral-400">TIPO DE PEDIDO</p>
+          <ul className="mt-1 space-y-2">
+            {TYPES.map(([k, label]) => {
+              const n = data.typeTotals[k] ?? 0;
+              const pct = data.count ? Math.round((n / data.count) * 100) : 0;
+              return (
+                <li key={k}>
+                  <div className="flex justify-between text-sm"><span>{label}</span><span className="font-semibold">{n} ({pct}%)</span></div>
+                  <div className="mt-1 h-2 rounded-full bg-neutral-100"><div className="h-2 rounded-full bg-[#1F6F54]" style={{ width: `${pct}%` }} /></div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}

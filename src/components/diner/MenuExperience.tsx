@@ -1,0 +1,351 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import type {
+  Category, CurrencyCode, Product, Restaurant,
+} from "@/lib/types";
+import { t, ui, LOCALE_LABELS, LOCALE_FLAGS } from "@/lib/i18n";
+import { CURRENCIES, FALLBACK_RATES_FROM_MXN } from "@/lib/currency";
+import { tagText, type ResolvedMenu } from "@/lib/tags";
+import { isOpenNow, inTimeWindow } from "@/lib/hours";
+import ProductCard from "./ProductCard";
+import Chatbot from "./Chatbot";
+import TableBanner from "./TableBanner";
+import ActiveOrderBanner from "./ActiveOrderBanner";
+import PromoCarousel from "./PromoCarousel";
+import { useCart } from "./cart-store";
+import { useSettings } from "./useSettings";
+import { LOCALES } from "@/lib/types";
+
+interface Props {
+  restaurant: Restaurant;
+  categories: Category[];
+  products: Product[];
+  table?: string;
+  newRound?: boolean;
+  menu: ResolvedMenu;
+  caps: {
+    video: boolean;
+    maxLanguages: number;
+    currencyConverter: boolean;
+    chatbot: "none" | "basic" | "advanced";
+  };
+}
+
+export default function MenuExperience({ restaurant, categories, products, table, newRound, menu, caps }: Props) {
+  const slug = restaurant.slug;
+  const [showNewRound, setShowNewRound] = useState(Boolean(newRound));
+  const { settings, update, toggleFavorite, loaded } = useSettings(slug, {
+    locale: "es",
+    currency: restaurant.baseCurrency,
+  });
+  const cart = useCart(slug);
+  const T = ui(settings.locale);
+
+  const [search, setSearch] = useState("");
+  const [activeFilters, setActiveFilters] = useState<string[]>([]);
+  const [activeCat, setActiveCat] = useState<string | null>(null);
+  const [showFavs, setShowFavs] = useState(false);
+  const [rates, setRates] = useState<Record<CurrencyCode, number>>(FALLBACK_RATES_FROM_MXN);
+  const [openNow, setOpenNow] = useState<boolean | null>(null);
+  const [now, setNow] = useState<Date | null>(null); // client time for category schedules
+
+  // Re-evaluate category schedules on the client (avoids SSR/timezone mismatch).
+  useEffect(() => {
+    setNow(new Date());
+    const iv = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(iv);
+  }, []);
+
+  // Compute open/closed on the client to avoid hydration mismatch.
+  useEffect(() => {
+    setOpenNow(isOpenNow(restaurant.brand.hoursWeekly));
+    const iv = setInterval(() => setOpenNow(isOpenNow(restaurant.brand.hoursWeekly)), 60000);
+    return () => clearInterval(iv);
+  }, [restaurant.brand.hoursWeekly]);
+
+  // Apply brand color + a11y classes
+  useEffect(() => {
+    document.documentElement.style.setProperty("--brand", restaurant.brand.primaryColor);
+    document.body.classList.toggle("a11y-large", settings.largeText);
+    document.body.classList.toggle("a11y-contrast", settings.highContrast);
+  }, [restaurant.brand.primaryColor, settings.largeText, settings.highContrast]);
+
+  // Live FX rates (falls back silently)
+  useEffect(() => {
+    if (!caps.currencyConverter) return;
+    fetch(`/api/fx?base=MXN`)
+      .then((r) => r.json())
+      .then((d) => { if (d?.rates) setRates((prev) => ({ ...prev, ...d.rates })); })
+      .catch(() => {});
+  }, [caps.currencyConverter]);
+
+  const availableLocales = LOCALES.slice(0, Math.max(1, caps.maxLanguages));
+
+  // Categories whose schedule allows them right now (client time). null time = show all.
+  const visibleCatIds = useMemo(
+    () => new Set(categories.filter((c) => !now || inTimeWindow(c.schedule, now)).map((c) => c.id)),
+    [categories, now]
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (!visibleCatIds.has(p.categoryId)) return false;
+      if (showFavs && !settings.favorites.includes(p.id)) return false;
+      if (activeCat && p.categoryId !== activeCat) return false;
+      if (activeFilters.length) {
+        const ok = activeFilters.every((f) => p.dietTags.includes(f));
+        if (!ok) return false;
+      }
+      if (q) {
+        const hay = (
+          t(p.name, settings.locale) + " " +
+          t(p.description, settings.locale) + " " +
+          t(p.ingredients, settings.locale)
+        ).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [products, visibleCatIds, search, activeFilters, activeCat, showFavs, settings.favorites, settings.locale]);
+
+  const grouped = useMemo(() => {
+    return categories
+      .filter((c) => visibleCatIds.has(c.id))
+      .map((c) => ({ cat: c, items: filtered.filter((p) => p.categoryId === c.id) }))
+      .filter((g) => g.items.length > 0);
+  }, [categories, visibleCatIds, filtered]);
+
+  function toggleFilter(f: string) {
+    setActiveFilters((cur) => (cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f]));
+  }
+
+  const nameOf = (id: string) => {
+    const p = products.find((x) => x.id === id);
+    return p ? t(p.name, settings.locale) : "";
+  };
+
+  if (!loaded) {
+    return <div className="grid min-h-screen place-items-center text-neutral-400">…</div>;
+  }
+
+  return (
+    <div className="mx-auto min-h-screen max-w-md bg-[#faf8f5] pb-28">
+      {/* Banner */}
+      <div className="relative h-40 w-full overflow-hidden bg-neutral-200">
+        {restaurant.brand.bannerUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={restaurant.brand.bannerUrl} alt="" className="h-full w-full object-cover" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+        <div className="absolute bottom-3 left-4 right-4 text-white">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold drop-shadow">{restaurant.name}</h1>
+            {openNow !== null && (
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${openNow ? "bg-emerald-500" : "bg-neutral-600"}`}>
+                {openNow ? "● Abierto" : "● Cerrado"}
+              </span>
+            )}
+          </div>
+          <p className="text-xs opacity-90">{t(restaurant.brand.description, settings.locale)}</p>
+        </div>
+      </div>
+
+      {/* Promo carousel */}
+      <PromoCarousel images={restaurant.brand.promos ?? []} />
+
+      {/* Settings bar */}
+      <div className="sticky top-0 z-20 border-b bg-white/95 backdrop-blur">
+        <div className="flex items-center gap-2 px-3 py-2">
+          {table && (
+            <span className="rounded-full bg-brand/10 px-2 py-1 text-xs font-semibold text-brand">
+              🍽️ {T.tableNumber} {table}
+            </span>
+          )}
+          <div className="ml-auto flex items-center gap-1">
+            {/* language */}
+            <select
+              value={settings.locale}
+              onChange={(e) => update({ locale: e.target.value as typeof settings.locale })}
+              className="rounded-lg border border-neutral-200 px-1.5 py-1 text-xs"
+              aria-label={T.language}
+            >
+              {availableLocales.map((l) => (
+                <option key={l} value={l}>{LOCALE_FLAGS[l]} {LOCALE_LABELS[l]}</option>
+              ))}
+            </select>
+            {/* currency */}
+            {caps.currencyConverter && (
+              <select
+                value={settings.currency}
+                onChange={(e) => update({ currency: e.target.value as CurrencyCode })}
+                className="rounded-lg border border-neutral-200 px-1.5 py-1 text-xs"
+                aria-label={T.currency}
+              >
+                {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+              </select>
+            )}
+            {/* a11y */}
+            <button
+              type="button"
+              onClick={() => update({ largeText: !settings.largeText })}
+              className={`rounded-lg border px-1.5 py-1 text-xs ${settings.largeText ? "border-brand text-brand" : "border-neutral-200"}`}
+              title={T.accessibleMode}
+            >A+</button>
+            <button
+              type="button"
+              onClick={() => update({ highContrast: !settings.highContrast })}
+              className={`rounded-lg border px-1.5 py-1 text-xs ${settings.highContrast ? "border-brand text-brand" : "border-neutral-200"}`}
+              title={T.accessibleMode}
+            >◐</button>
+          </div>
+        </div>
+
+        {/* search */}
+        <div className="px-3 pb-2">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={T.searchPlaceholder}
+            className="w-full rounded-full border border-neutral-200 bg-neutral-50 px-4 py-2 text-sm outline-none focus:border-brand"
+          />
+        </div>
+
+        {/* category chips */}
+        <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-2">
+          <button
+            type="button"
+            onClick={() => { setActiveCat(null); setShowFavs(false); }}
+            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${!activeCat && !showFavs ? "bg-brand text-brand-fg" : "bg-neutral-100 text-neutral-600"}`}
+            style={!activeCat && !showFavs ? { color: "var(--brand-fg)" } : undefined}
+          >
+            {T.allFilters}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setShowFavs((v) => !v); setActiveCat(null); }}
+            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${showFavs ? "bg-brand text-brand-fg" : "bg-neutral-100 text-neutral-600"}`}
+            style={showFavs ? { color: "var(--brand-fg)" } : undefined}
+          >
+            ♥ {T.favorites} {settings.favorites.length > 0 && `(${settings.favorites.length})`}
+          </button>
+          {categories.filter((c) => visibleCatIds.has(c.id)).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => { setActiveCat(c.id === activeCat ? null : c.id); setShowFavs(false); }}
+              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${activeCat === c.id ? "bg-brand text-brand-fg" : "bg-neutral-100 text-neutral-600"}`}
+              style={activeCat === c.id ? { color: "var(--brand-fg)" } : undefined}
+            >
+              {t(c.name, settings.locale)}
+            </button>
+          ))}
+        </div>
+
+        {/* diet filters */}
+        {menu.sections.diet && (
+          <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-2">
+            {menu.diet.defs.map((d) => {
+              const tt = tagText("diet", d.key, menu.diet, settings.locale);
+              return (
+                <button
+                  key={d.key}
+                  type="button"
+                  onClick={() => toggleFilter(d.key)}
+                  className={`whitespace-nowrap rounded-full border px-2.5 py-1 text-xs ${activeFilters.includes(d.key) ? "border-brand bg-brand/10 text-brand" : "border-neutral-200 text-neutral-500"}`}
+                >
+                  {tt.emoji} {tt.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* New-round prompt */}
+      {table && showNewRound && (
+        <div className="px-3 pt-3">
+          <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <span className="text-lg">🍽️</span>
+            <span className="flex-1 font-semibold">¿Qué más te gustaría agregar?</span>
+            <button onClick={() => setShowNewRound(false)} className="text-emerald-600" aria-label="Cerrar">✕</button>
+          </div>
+        </div>
+      )}
+
+      {/* Shared table banner / join */}
+      {table && <TableBanner slug={slug} mesa={table} />}
+
+      {/* In-progress order status (visible even after leaving the order screen) */}
+      {!table && <ActiveOrderBanner slug={slug} />}
+
+      {/* Currency reference note */}
+      {caps.currencyConverter && settings.currency !== restaurant.baseCurrency && (
+        <p className="px-4 pt-3 text-center text-[11px] text-neutral-400">
+          {T.priceReference} {restaurant.baseCurrency}.
+        </p>
+      )}
+
+      {/* Menu */}
+      <div className="space-y-6 p-3">
+        {grouped.length === 0 && (
+          <p className="py-16 text-center text-sm text-neutral-400">🙁 {T.search}: 0</p>
+        )}
+        {grouped.map(({ cat, items }) => (
+          <section key={cat.id}>
+            <h2 className="mb-2 px-1 text-sm font-bold uppercase tracking-wide text-neutral-500">
+              {t(cat.name, settings.locale)}
+            </h2>
+            <div className="grid grid-cols-1 gap-3">
+              {items.map((p) => (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  locale={settings.locale}
+                  currency={settings.currency}
+                  baseCurrency={restaurant.baseCurrency}
+                  rates={rates}
+                  showVideo={caps.video}
+                  menu={menu}
+                  isFavorite={settings.favorites.includes(p.id)}
+                  onToggleFavorite={() => toggleFavorite(p.id)}
+                  nameOf={nameOf}
+                  onAdd={(opt) =>
+                    cart.add({
+                      productId: p.id,
+                      upsellId: opt?.id,
+                      name: opt
+                        ? `${t(p.name, settings.locale)} · ${t(opt.name, settings.locale)}`
+                        : t(p.name, settings.locale),
+                      unitPrice: p.price + (opt?.price ?? 0),
+                      imageUrl: p.imageUrl,
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {/* Chatbot */}
+      <Chatbot slug={slug} locale={settings.locale} enabled={caps.chatbot !== "none"} />
+
+      {/* Sticky cart bar */}
+      {cart.count > 0 && (
+        <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 p-3">
+          <Link
+            href={`/r/${slug}/cart${table ? `?mesa=${table}` : ""}`}
+            className="flex items-center justify-between rounded-2xl bg-brand px-5 py-3 shadow-lg"
+            style={{ color: "var(--brand-fg)" }}
+          >
+            <span className="font-semibold">🛒 {cart.count} · {T.cart}</span>
+            <span className="font-bold">{T.yourOrder} →</span>
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}

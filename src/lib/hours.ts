@@ -1,0 +1,63 @@
+import type { DayHours, Locale, WeeklyHours, Weekday } from "./types";
+
+export const WEEKDAYS: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+/** Is `now` inside a category schedule window? No/empty schedule = always visible. Handles overnight (end < start). */
+export function inTimeWindow(schedule: { start?: string; end?: string } | null | undefined, now: Date = new Date()): boolean {
+  if (!schedule || !schedule.start || !schedule.end) return true;
+  const toMin = (s: string) => {
+    const [h, m] = s.split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  const n = now.getHours() * 60 + now.getMinutes();
+  const a = toMin(schedule.start), b = toMin(schedule.end);
+  if (a === b) return true; // full day
+  return a < b ? n >= a && n < b : n >= a || n < b; // overnight window
+}
+
+export const WEEKDAY_LABELS: Record<Weekday, Record<Locale, string>> = {
+  mon: { es: "Lunes", en: "Monday", fr: "Lundi", de: "Montag", pt: "Segunda" },
+  tue: { es: "Martes", en: "Tuesday", fr: "Mardi", de: "Dienstag", pt: "Terça" },
+  wed: { es: "Miércoles", en: "Wednesday", fr: "Mercredi", de: "Mittwoch", pt: "Quarta" },
+  thu: { es: "Jueves", en: "Thursday", fr: "Jeudi", de: "Donnerstag", pt: "Quinta" },
+  fri: { es: "Viernes", en: "Friday", fr: "Vendredi", de: "Freitag", pt: "Sexta" },
+  sat: { es: "Sábado", en: "Saturday", fr: "Samedi", de: "Samstag", pt: "Sábado" },
+  sun: { es: "Domingo", en: "Sunday", fr: "Dimanche", de: "Sonntag", pt: "Domingo" },
+};
+
+export const DEFAULT_HOURS: WeeklyHours = {
+  mon: { closed: false, open: "13:00", close: "23:00" },
+  tue: { closed: false, open: "13:00", close: "23:00" },
+  wed: { closed: false, open: "13:00", close: "23:00" },
+  thu: { closed: false, open: "13:00", close: "23:00" },
+  fri: { closed: false, open: "13:00", close: "23:00" },
+  sat: { closed: false, open: "13:00", close: "23:00" },
+  sun: { closed: false, open: "13:00", close: "23:00" },
+};
+
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+/** Is the venue open right now? Handles overnight ranges (e.g. 18:00–02:00). */
+export function isOpenNow(hours: WeeklyHours | undefined, now = new Date()): boolean | null {
+  if (!hours) return null;
+  const jsDay = now.getDay(); // 0=Sun..6=Sat
+  const idx = jsDay === 0 ? 6 : jsDay - 1; // map to mon..sun
+  const today = hours[WEEKDAYS[idx]];
+  const prev = hours[WEEKDAYS[(idx + 6) % 7]];
+  const mins = now.getHours() * 60 + now.getMinutes();
+
+  const within = (d: DayHours) => {
+    if (d.closed) return false;
+    const o = toMinutes(d.open), c = toMinutes(d.close);
+    if (c > o) return mins >= o && mins < c; // same day
+    return mins >= o || mins < c; // overnight
+  };
+  // Overnight spill from previous day
+  if (prev && !prev.closed && toMinutes(prev.close) <= toMinutes(prev.open) && mins < toMinutes(prev.close)) {
+    return true;
+  }
+  return today ? within(today) : null;
+}

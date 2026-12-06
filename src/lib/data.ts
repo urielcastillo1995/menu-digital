@@ -1,0 +1,924 @@
+import { flags } from "./env";
+import { getSupabaseServer, getSupabaseAdmin } from "./supabase/server";
+import {
+  DEMO_RESTAURANTS, DEMO_CATEGORIES, DEMO_PRODUCTS, DEMO_TABLES,
+  DEMO_ORDERS, DEMO_SUBSCRIPTION, DEMO_STAFF,
+} from "./seed";
+import type {
+  Restaurant, Category, Product, Order, OrderItem, Subscription, StaffUser,
+  AnalyticsEvent, OrderStatus, Brand, I18nText, Table,
+  TableSession, TableParticipant, TableItem,
+} from "./types";
+
+// ---------------------------------------------------------------------------
+// In-memory mutable store for DEMO mode (and a dev cache). Survives HMR via
+// globalThis. In live mode, writes go to Supabase via the service-role client.
+// ---------------------------------------------------------------------------
+
+interface Store {
+  restaurants: Restaurant[];
+  categories: Category[];
+  products: Product[];
+  orders: Order[];
+  analytics: AnalyticsEvent[];
+  tables: Table[];
+  tableSessions: TableSession[];
+}
+
+const g = globalThis as unknown as { __menuStore?: Store };
+function store(): Store {
+  if (!g.__menuStore) {
+    g.__menuStore = {
+      restaurants: DEMO_RESTAURANTS.map((r) => ({ ...r })),
+      categories: DEMO_CATEGORIES.map((c) => ({ ...c })),
+      products: DEMO_PRODUCTS.map((p) => ({ ...p })),
+      orders: DEMO_ORDERS.map((o) => ({ ...o })),
+      analytics: [],
+      tables: DEMO_TABLES.map((t) => ({ ...t })),
+      tableSessions: [],
+    };
+  }
+  // Backfill fields added after a cached store was created (survives HMR).
+  if (!g.__menuStore.tables) g.__menuStore.tables = DEMO_TABLES.map((t) => ({ ...t }));
+  if (!g.__menuStore.tableSessions) g.__menuStore.tableSessions = [];
+  return g.__menuStore;
+}
+
+function genId(prefix: string) {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// Resolve the real tenant for an admin session. In live mode the session's
+// demo restaurantId ("r_terraza") won't match the Supabase UUID, so we resolve
+// by slug and fall back to the first restaurant.
+import type { Session } from "./admin-auth";
+
+export async function getActiveRestaurant(session: Session): Promise<Restaurant | null> {
+  if (session.restaurantSlug) {
+    const bySlug = await getRestaurantBySlug(session.restaurantSlug);
+    if (bySlug) return bySlug;
+  }
+  const all = await getRestaurants();
+  return all.find((r) => r.id === session.restaurantId) ?? all[0] ?? null;
+}
+
+export async function resolveRestaurantId(session: Session): Promise<string | null> {
+  const r = await getActiveRestaurant(session);
+  return r?.id ?? null;
+}
+
+// --- Mappers (Supabase snake_case rows -> domain types) --------------------
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapRestaurant(r: any): Restaurant {
+  return {
+    id: r.id, slug: r.slug, name: r.name, brand: r.brand ?? { primaryColor: "#E8552A" },
+    baseCurrency: r.base_currency, plan: r.plan, processor: r.processor,
+    address: r.address, phone: r.phone, socials: r.socials, hours: r.hours,
+    tipPresets: r.tip_presets ?? [0, 10, 15, 20], taxIncluded: r.tax_included ?? true,
+    deliveryFee: r.delivery_fee ?? 0, deliveryEtaMin: r.delivery_eta_min, active: r.active ?? true,
+    mpConfigured: Boolean(r.mp_access_token),
+    stripeConfigured: Boolean(r.stripe_secret_key),
+  };
+}
+function mapCategory(c: any): Category {
+  return { id: c.id, restaurantId: c.restaurant_id, name: c.name, order: c.sort_order, visible: c.visible ?? true, schedule: c.schedule ?? null };
+}
+function mapProduct(p: any): Product {
+  return {
+    id: p.id, restaurantId: p.restaurant_id, categoryId: p.category_id,
+    name: p.name, description: p.description, ingredients: p.ingredients,
+    price: Number(p.price), imageUrl: p.image_url, videoUrl: p.video_url,
+    allergens: p.allergens ?? [], dietTags: p.diet_tags ?? [], badges: p.badges ?? [],
+    spiceLevel: p.spice_level ?? 0, available: p.available ?? true, visible: p.visible ?? true,
+    order: p.sort_order ?? 0, upsells: p.upsells ?? [],
+    suggestAtCheckout: p.suggest_at_checkout ?? false,
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+// --- Reads ------------------------------------------------------------------
+
+export async function getRestaurantBySlug(slug: string): Promise<Restaurant | null> {
+  if (flags.supabase) {
+    const sb = await getSupabaseServer();
+    const { data } = await sb!.from("restaurants").select("*").eq("slug", slug).maybeSingle();
+    return data ? mapRestaurant(data) : null;
+  }
+  return store().restaurants.find((r) => r.slug === slug) ?? null;
+}
+
+export async function getRestaurants(): Promise<Restaurant[]> {
+  if (flags.supabase) {
+    const sb = await getSupabaseServer();
+    const { data } = await sb!.from("restaurants").select("*").order("name");
+    return (data ?? []).map(mapRestaurant);
+  }
+  return store().restaurants;
+}
+
+export async function getCategories(restaurantId: string): Promise<Category[]> {
+  if (flags.supabase) {
+    const sb = await getSupabaseServer();
+    const { data } = await sb!
+      .from("categories").select("*").eq("restaurant_id", restaurantId).order("sort_order");
+    return (data ?? []).map(mapCategory);
+  }
+  return store().categories.filter((c) => c.restaurantId === restaurantId).sort((a, b) => a.order - b.order);
+}
+
+export async function getProducts(restaurantId: string): Promise<Product[]> {
+  if (flags.supabase) {
+    const sb = await getSupabaseServer();
+    const { data } = await sb!
+      .from("products").select("*").eq("restaurant_id", restaurantId).order("sort_order");
+    return (data ?? []).map(mapProduct);
+  }
+  return store().products
+    .filter((p) => p.restaurantId === restaurantId)
+    .sort((a, b) => a.order - b.order);
+}
+
+export async function getSubscription(restaurantId: string): Promise<Subscription> {
+  if (flags.supabase) {
+    const sb = await getSupabaseServer();
+    const { data } = await sb!
+      .from("subscriptions").select("*").eq("restaurant_id", restaurantId).maybeSingle();
+    if (data) {
+      return {
+        restaurantId: data.restaurant_id, plan: data.plan, period: data.period,
+        status: data.status, trialStart: data.trial_start, trialEnd: data.trial_end,
+        nextBilling: data.next_billing,
+      };
+    }
+  }
+  return DEMO_SUBSCRIPTION;
+}
+
+export async function getStaff(restaurantId: string): Promise<StaffUser[]> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("staff")
+        .select("id,restaurant_id,name,email,role,permissions")
+        .eq("restaurant_id", restaurantId).order("created_at", { ascending: true });
+      if (data) return data.map((s: { id: string; restaurant_id: string; name: string; email: string; role: string; permissions: string[] | null }) =>
+        ({ id: s.id, restaurantId: s.restaurant_id, name: s.name, email: s.email, role: s.role as StaffUser["role"], permissions: s.permissions ?? [] }));
+    }
+  }
+  return DEMO_STAFF.filter((s) => s.restaurantId === restaurantId);
+}
+
+export async function createStaff(
+  restaurantId: string, input: { name: string; email: string; password: string; role: StaffUser["role"]; permissions: string[] }
+): Promise<StaffUser | null> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data, error } = await admin.from("staff")
+        .insert({ restaurant_id: restaurantId, name: input.name, email: input.email.toLowerCase(), password: input.password, role: input.role, permissions: input.permissions })
+        .select("id,restaurant_id,name,email,role,permissions").maybeSingle();
+      if (error || !data) return null;
+      return { id: data.id, restaurantId: data.restaurant_id, name: data.name, email: data.email, role: data.role as StaffUser["role"], permissions: data.permissions ?? [] };
+    }
+  }
+  const s: StaffUser = { id: genId("st"), restaurantId, name: input.name, email: input.email, role: input.role, permissions: input.permissions };
+  return s;
+}
+
+/** Update the permissions (and derived role) of an existing staff member. */
+export async function updateStaffPermissions(
+  id: string, permissions: string[], role: StaffUser["role"]
+): Promise<void> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("staff").update({ permissions, role }).eq("id", id);
+  }
+}
+
+export async function deleteStaff(id: string): Promise<void> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("staff").delete().eq("id", id);
+  }
+}
+
+/** For login: returns the staff row with password + the restaurant's slug. */
+export async function getStaffByEmail(email: string): Promise<
+  { id: string; name: string; email: string; role: StaffUser["role"]; permissions: string[]; restaurantId: string; restaurantSlug: string | null; password: string } | null
+> {
+  if (!flags.supabase) return null;
+  const admin = getSupabaseAdmin();
+  if (!admin) return null;
+  const { data } = await admin.from("staff").select("*").eq("email", email.toLowerCase()).maybeSingle();
+  if (!data) return null;
+  const { data: rest } = await admin.from("restaurants").select("slug").eq("id", data.restaurant_id).maybeSingle();
+  return {
+    id: data.id, name: data.name, email: data.email, role: data.role as StaffUser["role"],
+    permissions: data.permissions ?? [],
+    restaurantId: data.restaurant_id, restaurantSlug: rest?.slug ?? null, password: data.password,
+  };
+}
+
+export async function getTables(restaurantId: string): Promise<{ id: string; label: string; code: string }[]> {
+  const natSort = (a: { label: string }, b: { label: string }) =>
+    a.label.localeCompare(b.label, "es", { numeric: true, sensitivity: "base" });
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin
+        .from("tables").select("id,label,code").eq("restaurant_id", restaurantId);
+      if (data) {
+        return data
+          .map((t: { id: string; label: string; code: string }) => ({ id: t.id, label: t.label, code: t.code }))
+          .sort(natSort);
+      }
+    }
+  }
+  return store().tables
+    .filter((t) => t.restaurantId === restaurantId)
+    .map((t) => ({ id: t.id, label: t.label, code: t.code }))
+    .sort(natSort);
+}
+
+export async function createTable(restaurantId: string, label: string): Promise<Table> {
+  const code = genId("T");
+  const table: Table = { id: genId("t"), restaurantId, label, code };
+  store().tables.push(table);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin
+        .from("tables")
+        .insert({ restaurant_id: restaurantId, label, code })
+        .select("id").maybeSingle();
+      if (data?.id) table.id = data.id;
+    }
+  }
+  return table;
+}
+
+export async function updateTable(id: string, label: string): Promise<void> {
+  const t = store().tables.find((x) => x.id === id);
+  if (t) t.label = label;
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("tables").update({ label }).eq("id", id);
+  }
+}
+
+export async function deleteTable(id: string): Promise<void> {
+  const s = store();
+  s.tables = s.tables.filter((t) => t.id !== id);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("tables").delete().eq("id", id);
+  }
+}
+
+// --- Shared table sessions --------------------------------------------------
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapTableSession(s: any): TableSession {
+  return {
+    id: s.id, restaurantId: s.restaurant_id, mesa: s.mesa,
+    partySize: s.party_size ?? 1, status: s.status ?? "open",
+    participants: s.participants ?? [], orderId: s.order_id ?? undefined,
+    orderIds: s.order_ids ?? [], history: s.history ?? [],
+    arrivalTime: s.arrival_time ?? undefined,
+    createdAt: s.created_at ?? new Date().toISOString(),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+async function persistSession(s: TableSession): Promise<void> {
+  if (!flags.supabase) return;
+  const admin = getSupabaseAdmin();
+  if (!admin) return;
+  await admin.from("table_sessions")
+    .update({
+      party_size: s.partySize, status: s.status, participants: s.participants,
+      order_id: s.orderId ?? null, order_ids: s.orderIds, history: s.history,
+    })
+    .eq("id", s.id);
+}
+
+export async function getTableSessionById(id: string): Promise<TableSession | null> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("table_sessions").select("*").eq("id", id).maybeSingle();
+      return data ? mapTableSession(data) : null;
+    }
+  }
+  return store().tableSessions.find((s) => s.id === id) ?? null;
+}
+
+/** The active (not closed) session for a given table, if any. */
+export async function getOpenTableSession(restaurantId: string, mesa: string): Promise<TableSession | null> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("table_sessions").select("*")
+        .eq("restaurant_id", restaurantId).eq("mesa", mesa).neq("status", "closed")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      return data ? mapTableSession(data) : null;
+    }
+  }
+  return store().tableSessions
+    .filter((s) => s.restaurantId === restaurantId && s.mesa === mesa && s.status !== "closed")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+}
+
+export async function createTableSession(
+  restaurantId: string, mesa: string, partySize: number, participant: TableParticipant
+): Promise<TableSession> {
+  const session: TableSession = {
+    id: genId("ts"), restaurantId, mesa,
+    partySize: Math.max(1, partySize), status: "open",
+    participants: [participant], orderIds: [], history: [],
+    createdAt: new Date().toISOString(),
+  };
+  store().tableSessions.push(session);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("table_sessions").insert({
+        restaurant_id: restaurantId, mesa, party_size: session.partySize,
+        status: "open", participants: session.participants,
+      }).select("id").maybeSingle();
+      if (data?.id) session.id = data.id;
+    }
+  }
+  return session;
+}
+
+/**
+ * "Abrir mesa" from a "comer aquí" reservation: create a live table session
+ * whose first round is the order's items, and mark the order sent to the kitchen.
+ */
+export async function openTableFromOrder(
+  order: Order, mesaLabel: string, mode: "seat" | "reserve" = "seat"
+): Promise<TableSession> {
+  const items: TableItem[] = order.items.map((i) => ({
+    productId: i.productId, name: i.name, unitPrice: i.unitPrice, qty: i.qty, notes: i.notes,
+    forName: order.customerName || undefined,
+  }));
+  const reserve = mode === "reserve";
+  const mesaId = (mesaLabel.match(/\d+/)?.[0]) ?? mesaLabel;
+  // Seat now: items go to history (first round → kitchen). Reserve: hold the items
+  // on the participant and keep the order pending until they're seated.
+  const participant: TableParticipant = {
+    id: genId("p"), name: order.customerName || "Reserva",
+    items: reserve ? items : [], ready: !reserve, joinedAt: new Date().toISOString(),
+  };
+  const session: TableSession = {
+    id: genId("ts"), restaurantId: order.restaurantId, mesa: mesaId,
+    partySize: Math.max(1, order.partySize ?? 1), status: reserve ? "reserved" : "open",
+    participants: [participant], orderId: order.id,
+    orderIds: reserve ? [] : [order.id], history: reserve ? [] : items,
+    arrivalTime: reserve ? (order.pickupTime || undefined) : undefined,
+    createdAt: new Date().toISOString(),
+  };
+  store().tableSessions.push(session);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("table_sessions").insert({
+        restaurant_id: order.restaurantId, mesa: mesaId, party_size: session.partySize,
+        status: session.status, participants: session.participants, history: session.history,
+        order_id: order.id, order_ids: session.orderIds, arrival_time: session.arrivalTime ?? null,
+      }).select("id").maybeSingle();
+      if (data?.id) session.id = data.id;
+      // Seat → kitchen; Reserve → keep pending, but record the table so the
+      // diner's order screen can show "Mesa X" and the invite link.
+      await admin.from("orders").update(
+        reserve ? { table_label: mesaLabel } : { status: "received", table_label: mesaLabel }
+      ).eq("id", order.id);
+    }
+  }
+  const localOrder = store().orders.find((o) => o.id === order.id);
+  if (localOrder) { localOrder.tableLabel = mesaLabel; if (!reserve) localOrder.status = "received"; }
+  return session;
+}
+
+/** Seat a previously reserved table: its held items become the first round (→ kitchen). */
+export async function seatReservedSession(sessionId: string): Promise<TableSession | null> {
+  const session = await getTableSessionById(sessionId);
+  if (!session || session.status !== "reserved") return session;
+  // Everyone's held items (reserver + companions who joined the reserved table)
+  // become the first round sent to the kitchen.
+  const held: TableItem[] = session.participants.flatMap((p) =>
+    p.items.map((it) => ({ ...it, forName: it.forName || p.name }))
+  );
+  session.history = [...(session.history ?? []), ...held];
+  session.participants = session.participants.map((p) => ({ ...p, items: [], ready: true }));
+  session.status = "open";
+  session.arrivalTime = undefined;
+  if (session.orderId && !session.orderIds.includes(session.orderId)) session.orderIds = [...session.orderIds, session.orderId];
+  const local = store().tableSessions.find((s) => s.id === sessionId);
+  if (local) Object.assign(local, session);
+
+  // The reservation order becomes the first-round kitchen order with ALL items.
+  const orderItems: OrderItem[] = held.map((it) => ({
+    productId: it.productId, name: it.name, qty: it.qty, unitPrice: it.unitPrice,
+    notes: [it.forName, it.notes].filter(Boolean).join(" · ") || undefined,
+  }));
+  const subtotal = orderItems.reduce((s, it) => s + it.qty * it.unitPrice, 0);
+  const tableLabel = `Mesa ${session.mesa}`;
+
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      await admin.from("table_sessions").update({
+        status: "open", participants: session.participants, history: session.history,
+        order_ids: session.orderIds, arrival_time: null,
+      }).eq("id", sessionId);
+      if (session.orderId) {
+        await admin.from("orders").update({
+          status: "received", table_label: tableLabel,
+          items: orderItems, subtotal, total: subtotal,
+        }).eq("id", session.orderId);
+      }
+    }
+  }
+  if (session.orderId) {
+    const o = store().orders.find((x) => x.id === session.orderId);
+    if (o) { o.status = "received"; o.tableLabel = tableLabel; o.items = orderItems; o.subtotal = subtotal; o.total = subtotal; }
+  }
+  return session;
+}
+
+export async function joinTableSession(id: string, participant: TableParticipant): Promise<TableSession | null> {
+  const session = await getTableSessionById(id);
+  // Joinable while the table is open OR reserved (companions can coordinate early).
+  if (!session || (session.status !== "open" && session.status !== "reserved")) return session;
+  session.participants = [...session.participants, participant];
+  const local = store().tableSessions.find((s) => s.id === id);
+  if (local) local.participants = session.participants;
+  await persistSession(session);
+  return session;
+}
+
+export async function updateTableParticipant(
+  id: string, participantId: string, patch: Partial<Pick<TableParticipant, "items" | "ready" | "name">>
+): Promise<TableSession | null> {
+  const session = await getTableSessionById(id);
+  if (!session) return null;
+  session.participants = session.participants.map((p) =>
+    p.id === participantId ? { ...p, ...patch } : p
+  );
+  const local = store().tableSessions.find((s) => s.id === id);
+  if (local) local.participants = session.participants;
+  await persistSession(session);
+
+  // Auto-send this round once everyone at the table is ready.
+  const joined = session.participants.length;
+  const readyCount = session.participants.filter((p) => p.ready && p.items.length > 0).length;
+  const allReady = session.participants.every((p) => p.ready);
+  if (session.status === "open" && joined >= session.partySize && allReady && readyCount > 0) {
+    return finalizeTableSession(id);
+  }
+  return session;
+}
+
+/** Active (not closed) sessions for a restaurant — for the admin to see/free tables. */
+export async function getActiveTableSessions(restaurantId: string): Promise<TableSession[]> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("table_sessions").select("*")
+        .eq("restaurant_id", restaurantId).neq("status", "closed")
+        .order("created_at", { ascending: true });
+      return (data ?? []).map(mapTableSession);
+    }
+  }
+  return store().tableSessions.filter((s) => s.restaurantId === restaurantId && s.status !== "closed");
+}
+
+export async function closeTableSession(id: string): Promise<TableSession | null> {
+  const session = await getTableSessionById(id);
+  if (!session) return null;
+  session.status = "closed";
+  const local = store().tableSessions.find((s) => s.id === id);
+  if (local) local.status = "closed";
+  await persistSession(session);
+  return session;
+}
+
+/** Send the current round for everyone who is ready, then reset for a next round. */
+export async function finalizeTableSession(id: string): Promise<TableSession | null> {
+  const session = await getTableSessionById(id);
+  if (!session || session.status === "closed") return session;
+
+  const items: OrderItem[] = [];
+  const roundHistory: TableParticipant["items"] = [];
+  for (const p of session.participants) {
+    if (!p.ready) continue;
+    for (const it of p.items) {
+      const eater = (it.forName && it.forName.trim()) || p.name;
+      items.push({
+        productId: it.productId,
+        name: it.name,
+        qty: it.qty,
+        unitPrice: it.unitPrice,
+        notes: [eater, it.notes].filter(Boolean).join(" · "),
+      });
+      // Store history with forName = the eater so the bill splits stay stable.
+      roundHistory.push({ ...it, forName: eater });
+    }
+  }
+  if (items.length === 0) return session;
+
+  const round = (session.orderIds?.length ?? 0) + 1;
+  const restaurant = (await getRestaurants()).find((r) => r.id === session.restaurantId);
+  const subtotal = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  const order: Order = {
+    id: `o_${Date.now().toString(36)}`,
+    restaurantId: session.restaurantId,
+    type: "dine_in",
+    status: "received",
+    items,
+    subtotal,
+    tip: 0,
+    deliveryFee: 0,
+    total: subtotal,
+    currency: restaurant?.baseCurrency ?? "MXN",
+    tableLabel: `Mesa ${session.mesa}${round > 1 ? ` · Ronda ${round}` : ""}`,
+    customerName: `${session.partySize} ${session.partySize === 1 ? "persona" : "personas"}`,
+    paymentMethod: "cash",
+    paymentStatus: "pending",
+    processor: "manual",
+    createdAt: new Date().toISOString(),
+  };
+  await createOrder(order);
+  await logEvent({ restaurantId: session.restaurantId, type: "order", payload: { total: subtotal, type: "dine_in", shared: true, round } });
+
+  // Accumulate history, record the order, and reset participants for the next round.
+  session.history = [...(session.history ?? []), ...roundHistory];
+  session.orderIds = [...(session.orderIds ?? []), order.id];
+  session.orderId = order.id;
+  session.participants = session.participants.map((p) => ({ ...p, items: [], ready: false }));
+  session.status = "open";
+
+  const local = store().tableSessions.find((s) => s.id === id);
+  if (local) {
+    local.history = session.history;
+    local.orderIds = session.orderIds;
+    local.orderId = session.orderId;
+    local.participants = session.participants;
+    local.status = "open";
+  }
+  await persistSession(session);
+  return session;
+}
+
+export async function updateSubscription(
+  restaurantId: string,
+  patch: Partial<Subscription>
+): Promise<void> {
+  // Keep the restaurant's plan in sync too (gates features across the app).
+  if (patch.plan) {
+    const r = store().restaurants.find((x) => x.id === restaurantId);
+    if (r) r.plan = patch.plan;
+  }
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const row: Record<string, unknown> = {};
+      if (patch.plan !== undefined) row.plan = patch.plan;
+      if (patch.period !== undefined) row.period = patch.period;
+      if (patch.status !== undefined) row.status = patch.status;
+      if (patch.nextBilling !== undefined) row.next_billing = patch.nextBilling;
+      await admin.from("subscriptions").update(row).eq("restaurant_id", restaurantId);
+      if (patch.plan !== undefined) {
+        await admin.from("restaurants").update({ plan: patch.plan }).eq("id", restaurantId);
+      }
+    }
+  }
+}
+
+// --- Orders -----------------------------------------------------------------
+
+export async function getOrders(restaurantId: string): Promise<Order[]> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin
+        .from("orders").select("*").eq("restaurant_id", restaurantId)
+        .order("created_at", { ascending: false });
+      /* eslint-disable @typescript-eslint/no-explicit-any */
+      return (data ?? []).map((o: any) => ({
+        id: o.id, restaurantId: o.restaurant_id, type: o.type, status: o.status,
+        items: o.items, subtotal: Number(o.subtotal), tip: Number(o.tip),
+        deliveryFee: Number(o.delivery_fee), total: Number(o.total), currency: o.currency,
+        tableLabel: o.table_label, pickupTime: o.pickup_time, partySize: o.party_size ?? undefined,
+        deliveryAddress: o.delivery_address,
+        deliveryMapsUrl: o.delivery_maps_url ?? undefined,
+        customerName: o.customer_name, customerPhone: o.customer_phone,
+        paymentMethod: o.payment_method, paymentStatus: o.payment_status,
+        processor: o.processor, cancelReason: o.cancel_reason ?? undefined, createdAt: o.created_at,
+      }));
+      /* eslint-enable @typescript-eslint/no-explicit-any */
+    }
+  }
+  return store().orders
+    .filter((o) => o.restaurantId === restaurantId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getOrder(id: string): Promise<Order | null> {
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data: o } = await admin.from("orders").select("*").eq("id", id).maybeSingle();
+      /* eslint-disable @typescript-eslint/no-explicit-any */
+      if (o) {
+        const r = o as any;
+        return {
+          id: r.id, restaurantId: r.restaurant_id, type: r.type, status: r.status,
+          items: r.items, subtotal: Number(r.subtotal), tip: Number(r.tip),
+          deliveryFee: Number(r.delivery_fee), total: Number(r.total), currency: r.currency,
+          tableLabel: r.table_label, pickupTime: r.pickup_time, partySize: r.party_size ?? undefined,
+          deliveryAddress: r.delivery_address, deliveryMapsUrl: r.delivery_maps_url ?? undefined,
+          customerName: r.customer_name, customerPhone: r.customer_phone,
+          paymentMethod: r.payment_method, paymentStatus: r.payment_status,
+          processor: r.processor, cancelReason: r.cancel_reason ?? undefined, createdAt: r.created_at,
+        };
+      }
+      /* eslint-enable @typescript-eslint/no-explicit-any */
+    }
+  }
+  return store().orders.find((o) => o.id === id) ?? null;
+}
+
+export async function createOrder(order: Order): Promise<Order> {
+  store().orders.unshift(order);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      await admin.from("orders").insert({
+        id: order.id, restaurant_id: order.restaurantId, type: order.type, status: order.status,
+        items: order.items, subtotal: order.subtotal, tip: order.tip, delivery_fee: order.deliveryFee,
+        total: order.total, currency: order.currency, table_label: order.tableLabel,
+        pickup_time: order.pickupTime, party_size: order.partySize,
+        delivery_address: order.deliveryAddress,
+        delivery_maps_url: order.deliveryMapsUrl,
+        customer_name: order.customerName, customer_phone: order.customerPhone,
+        payment_method: order.paymentMethod, payment_status: order.paymentStatus,
+        processor: order.processor, created_at: order.createdAt,
+      });
+    }
+  }
+  return order;
+}
+
+export async function updateOrderStatus(id: string, status: OrderStatus, reason?: string): Promise<void> {
+  const o = store().orders.find((x) => x.id === id);
+  if (o) { o.status = status; if (status === "canceled" && reason) o.cancelReason = reason; }
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const patch: Record<string, unknown> = { status };
+      if (status === "canceled" && reason) patch.cancel_reason = reason;
+      await admin.from("orders").update(patch).eq("id", id);
+    }
+  }
+}
+
+export async function deleteOrder(id: string): Promise<void> {
+  const s = store();
+  s.orders = s.orders.filter((o) => o.id !== id);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("orders").delete().eq("id", id);
+  }
+}
+
+export async function updatePaymentStatus(id: string, paymentStatus: Order["paymentStatus"]): Promise<void> {
+  const o = store().orders.find((x) => x.id === id);
+  if (o) o.paymentStatus = paymentStatus;
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("orders").update({ payment_status: paymentStatus }).eq("id", id);
+  }
+}
+
+export async function toggleProductAvailable(id: string, available: boolean): Promise<void> {
+  const p = store().products.find((x) => x.id === id);
+  if (p) p.available = available;
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("products").update({ available }).eq("id", id);
+  }
+}
+
+// --- Analytics --------------------------------------------------------------
+
+export async function logEvent(ev: Omit<AnalyticsEvent, "id" | "createdAt">): Promise<void> {
+  const full: AnalyticsEvent = {
+    ...ev, id: `ev_${Math.random().toString(36).slice(2)}`, createdAt: new Date().toISOString(),
+  };
+  store().analytics.push(full);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      await admin.from("analytics_events").insert({
+        restaurant_id: ev.restaurantId, type: ev.type, product_id: ev.productId, payload: ev.payload,
+      });
+    }
+  }
+}
+
+export async function getAnalytics(restaurantId: string): Promise<AnalyticsEvent[]> {
+  return store().analytics.filter((e) => e.restaurantId === restaurantId);
+}
+
+// --- Categories CRUD --------------------------------------------------------
+
+export async function createCategory(restaurantId: string, name: I18nText): Promise<Category> {
+  const existing = store().categories.filter((c) => c.restaurantId === restaurantId);
+  const cat: Category = { id: genId("c"), restaurantId, name, order: existing.length + 1 };
+  store().categories.push(cat);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("categories")
+        .insert({ restaurant_id: restaurantId, name, sort_order: cat.order })
+        .select("id").maybeSingle();
+      if (data?.id) cat.id = data.id;
+    }
+  }
+  return cat;
+}
+
+export async function updateCategory(id: string, patch: Partial<Pick<Category, "name" | "order" | "visible" | "schedule">>): Promise<void> {
+  const c = store().categories.find((x) => x.id === id);
+  if (c) {
+    if (patch.name !== undefined) c.name = patch.name;
+    if (patch.order !== undefined) c.order = patch.order;
+    if (patch.visible !== undefined) c.visible = patch.visible;
+    if (patch.schedule !== undefined) c.schedule = patch.schedule;
+  }
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const row: Record<string, unknown> = {};
+      if (patch.name) row.name = patch.name;
+      if (patch.order !== undefined) row.sort_order = patch.order;
+      if (patch.visible !== undefined) row.visible = patch.visible;
+      if (patch.schedule !== undefined) row.schedule = patch.schedule;
+      await admin.from("categories").update(row).eq("id", id);
+    }
+  }
+}
+
+/** Persist a new ordering (array of ids in display order). */
+export async function reorderCategories(ids: string[]): Promise<void> {
+  ids.forEach((id, i) => {
+    const c = store().categories.find((x) => x.id === id);
+    if (c) c.order = i + 1;
+  });
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await Promise.all(ids.map((id, i) => admin.from("categories").update({ sort_order: i + 1 }).eq("id", id)));
+  }
+}
+
+export async function reorderProducts(ids: string[]): Promise<void> {
+  ids.forEach((id, i) => {
+    const p = store().products.find((x) => x.id === id);
+    if (p) p.order = i + 1;
+  });
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await Promise.all(ids.map((id, i) => admin.from("products").update({ sort_order: i + 1 }).eq("id", id)));
+  }
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  const s = store();
+  s.categories = s.categories.filter((c) => c.id !== id);
+  s.products = s.products.filter((p) => p.categoryId !== id);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("categories").delete().eq("id", id);
+  }
+}
+
+// --- Products CRUD ----------------------------------------------------------
+
+function productToRow(p: Product) {
+  return {
+    restaurant_id: p.restaurantId, category_id: p.categoryId, name: p.name,
+    description: p.description, ingredients: p.ingredients, price: p.price,
+    image_url: p.imageUrl, video_url: p.videoUrl, allergens: p.allergens,
+    diet_tags: p.dietTags, badges: p.badges, spice_level: p.spiceLevel,
+    available: p.available, visible: p.visible ?? true, sort_order: p.order,
+    upsells: p.upsells ?? [], suggest_at_checkout: p.suggestAtCheckout ?? false,
+  };
+}
+
+export async function createProduct(
+  input: Omit<Product, "id" | "order"> & { order?: number }
+): Promise<Product> {
+  const siblings = store().products.filter((p) => p.categoryId === input.categoryId);
+  const product: Product = { ...input, id: genId("p"), order: input.order ?? siblings.length + 1 };
+  store().products.push(product);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("products").insert(productToRow(product)).select("id").maybeSingle();
+      if (data?.id) product.id = data.id;
+    }
+  }
+  return product;
+}
+
+export async function updateProduct(id: string, patch: Partial<Product>): Promise<void> {
+  const p = store().products.find((x) => x.id === id);
+  if (p) Object.assign(p, patch);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const row: Record<string, unknown> = {};
+      if (patch.categoryId !== undefined) row.category_id = patch.categoryId;
+      if (patch.name !== undefined) row.name = patch.name;
+      if (patch.description !== undefined) row.description = patch.description;
+      if (patch.ingredients !== undefined) row.ingredients = patch.ingredients;
+      if (patch.price !== undefined) row.price = patch.price;
+      if (patch.imageUrl !== undefined) row.image_url = patch.imageUrl;
+      if (patch.videoUrl !== undefined) row.video_url = patch.videoUrl;
+      if (patch.allergens !== undefined) row.allergens = patch.allergens;
+      if (patch.dietTags !== undefined) row.diet_tags = patch.dietTags;
+      if (patch.badges !== undefined) row.badges = patch.badges;
+      if (patch.spiceLevel !== undefined) row.spice_level = patch.spiceLevel;
+      if (patch.available !== undefined) row.available = patch.available;
+      if (patch.visible !== undefined) row.visible = patch.visible;
+      if (patch.upsells !== undefined) row.upsells = patch.upsells;
+      if (patch.suggestAtCheckout !== undefined) row.suggest_at_checkout = patch.suggestAtCheckout;
+      if (patch.order !== undefined) row.sort_order = patch.order;
+      if (Object.keys(row).length) await admin.from("products").update(row).eq("id", id);
+    }
+  }
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  const s = store();
+  s.products = s.products.filter((p) => p.id !== id);
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) await admin.from("products").delete().eq("id", id);
+  }
+}
+
+// --- Restaurant / brand -----------------------------------------------------
+
+export async function updateRestaurant(
+  id: string,
+  patch: Partial<Omit<Restaurant, "id">> & { brand?: Brand; mpAccessToken?: string; stripeSecretKey?: string }
+): Promise<void> {
+  const r = store().restaurants.find((x) => x.id === id);
+  if (r) { const { mpAccessToken, stripeSecretKey, ...rest } = patch; Object.assign(r, rest); if (mpAccessToken) r.mpConfigured = true; if (stripeSecretKey) r.stripeConfigured = true; }
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const row: Record<string, unknown> = {};
+      // Server-only secret: write the raw token, but trim; empty string clears it.
+      if (patch.mpAccessToken !== undefined) row.mp_access_token = patch.mpAccessToken.trim() || null;
+      if (patch.stripeSecretKey !== undefined) row.stripe_secret_key = patch.stripeSecretKey.trim() || null;
+      if (patch.name !== undefined) row.name = patch.name;
+      if (patch.brand !== undefined) row.brand = patch.brand;
+      if (patch.baseCurrency !== undefined) row.base_currency = patch.baseCurrency;
+      if (patch.address !== undefined) row.address = patch.address;
+      if (patch.phone !== undefined) row.phone = patch.phone;
+      if (patch.hours !== undefined) row.hours = patch.hours;
+      if (patch.socials !== undefined) row.socials = patch.socials;
+      if (patch.tipPresets !== undefined) row.tip_presets = patch.tipPresets;
+      if (patch.taxIncluded !== undefined) row.tax_included = patch.taxIncluded;
+      if (patch.deliveryFee !== undefined) row.delivery_fee = patch.deliveryFee;
+      if (patch.deliveryEtaMin !== undefined) row.delivery_eta_min = patch.deliveryEtaMin;
+      await admin.from("restaurants").update(row).eq("id", id);
+    }
+  }
+}
+
+/** Server-only: the restaurant's Mercado Pago access token (never sent to clients). */
+export async function getRestaurantMpToken(id: string): Promise<string | null> {
+  if (!flags.supabase) return null;
+  const admin = getSupabaseAdmin();
+  if (!admin) return null;
+  const { data } = await admin.from("restaurants").select("mp_access_token").eq("id", id).maybeSingle();
+  return (data?.mp_access_token as string | null) || null;
+}
+
+/** Server-only: the restaurant's Stripe secret key (never sent to clients). */
+export async function getRestaurantStripeKey(id: string): Promise<string | null> {
+  if (!flags.supabase) return null;
+  const admin = getSupabaseAdmin();
+  if (!admin) return null;
+  const { data } = await admin.from("restaurants").select("stripe_secret_key").eq("id", id).maybeSingle();
+  return (data?.stripe_secret_key as string | null) || null;
+}
+
+export { DEMO_TABLES };
