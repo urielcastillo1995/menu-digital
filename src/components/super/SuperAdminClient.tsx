@@ -1,0 +1,456 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import type { Restaurant, Subscription, PlanId, SubscriptionStatus } from "@/lib/types";
+import { PLAN_LIST } from "@/lib/plans";
+import { formatMoney } from "@/lib/currency";
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+export interface RestaurantRow {
+  restaurant: Restaurant;
+  sub: Subscription & { startDate?: string };
+  ownerName?: string;
+  ownerEmail?: string;
+  productCount: number;
+  orderCount: number;
+}
+
+interface Props {
+  rows: RestaurantRow[];
+  mrr: number;
+  arr: number;
+}
+
+// ─── Status helpers ───────────────────────────────────────────────────────────
+function subStatusLabel(sub: Subscription & { startDate?: string }, restaurant: Restaurant) {
+  if (!restaurant.active) return { label: "Suspendida", color: "bg-red-100 text-red-700" };
+  const now = new Date();
+  const next = sub.nextBilling ? new Date(sub.nextBilling) : null;
+  const trialEnd = sub.trialEnd ? new Date(sub.trialEnd) : null;
+
+  if (sub.status === "canceled") return { label: "Cancelada", color: "bg-neutral-100 text-neutral-500" };
+  if (trialEnd && now < trialEnd) {
+    const days = Math.ceil((trialEnd.getTime() - now.getTime()) / 86400000);
+    return { label: `Prueba (${days}d)`, color: "bg-blue-100 text-blue-700" };
+  }
+  if (next) {
+    const days = Math.ceil((next.getTime() - now.getTime()) / 86400000);
+    if (days < 0 && days >= -5) return { label: `Tolerancia (${-days}d)`, color: "bg-orange-100 text-orange-700" };
+    if (days < -5) return { label: "Vencida", color: "bg-red-100 text-red-700" };
+    if (days <= 3) return { label: `Vence en ${days}d`, color: "bg-amber-100 text-amber-700" };
+  }
+  return { label: "Activa", color: "bg-emerald-100 text-emerald-700" };
+}
+
+function daysToExpiry(sub: Subscription) {
+  const next = sub.nextBilling ? new Date(sub.nextBilling) : null;
+  if (!next) return null;
+  return Math.ceil((next.getTime() - Date.now()) / 86400000);
+}
+
+// ─── Mini bar chart ───────────────────────────────────────────────────────────
+function BarChart({ data }: { data: { label: string; value: number; color?: string }[] }) {
+  const max = Math.max(...data.map((d) => d.value), 1);
+  return (
+    <div className="flex items-end gap-2 h-28">
+      {data.map((d) => (
+        <div key={d.label} className="flex flex-col items-center flex-1 gap-1">
+          <span className="text-[10px] text-neutral-500 font-semibold">{d.value}</span>
+          <div className="w-full rounded-t-lg" style={{ height: `${Math.max((d.value / max) * 96, 4)}px`, backgroundColor: d.color ?? "#E8552A", opacity: 0.85 }} />
+          <span className="text-[10px] text-neutral-400 text-center leading-tight">{d.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PieSlice({ pct, color }: { pct: number; color: string }) {
+  const r = 40, cx = 50, cy = 50;
+  const angle = (pct / 100) * 360;
+  const rad = (angle * Math.PI) / 180;
+  const x = cx + r * Math.sin(rad);
+  const y = cy - r * Math.cos(rad);
+  const large = angle > 180 ? 1 : 0;
+  if (pct >= 100) return <circle cx={cx} cy={cy} r={r} fill={color} />;
+  if (pct <= 0) return null;
+  return <path d={`M${cx},${cy} L${cx},${cy - r} A${r},${r} 0 ${large},1 ${x},${y} Z`} fill={color} />;
+}
+
+// ─── Tabs ─────────────────────────────────────────────────────────────────────
+const TABS = ["Dashboard", "Restaurantes", "Suscripciones", "Planes"] as const;
+type Tab = typeof TABS[number];
+
+// ─── Main component ───────────────────────────────────────────────────────────
+export default function SuperAdminClient({ rows, mrr, arr }: Props) {
+  const [tab, setTab] = useState<Tab>("Dashboard");
+  const [search, setSearch] = useState("");
+  const [filterPlan, setFilterPlan] = useState<PlanId | "all">("all");
+  const [filterStatus, setFilterStatus] = useState<"all" | "active" | "expiring" | "expired" | "suspended">("all");
+  const [loading, setLoading] = useState<string | null>(null);
+  const [localRows, setLocalRows] = useState(rows);
+
+  // ── Stats ─────────────────────────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const total = localRows.length;
+    const active = localRows.filter((r) => r.restaurant.active).length;
+    const suspended = localRows.filter((r) => !r.restaurant.active).length;
+    const monthly = localRows.filter((r) => r.sub.period === "monthly" && r.restaurant.active).length;
+    const annual = localRows.filter((r) => r.sub.period === "annual" && r.restaurant.active).length;
+    const expiring = localRows.filter((r) => { const d = daysToExpiry(r.sub); return d !== null && d >= 0 && d <= 3; }).length;
+    const expired = localRows.filter((r) => { const d = daysToExpiry(r.sub); return d !== null && d < 0; }).length;
+    const trialing = localRows.filter((r) => r.sub.status === "trialing").length;
+    return { total, active, suspended, monthly, annual, expiring, expired, trialing };
+  }, [localRows]);
+
+  const planDist = useMemo(() => PLAN_LIST.map((p) => ({
+    label: p.name,
+    value: localRows.filter((r) => r.sub.plan === p.id).length,
+    color: p.id === "basico" ? "#6366f1" : p.id === "pro" ? "#E8552A" : "#10b981",
+  })), [localRows]);
+
+  // ── Filtered restaurants ──────────────────────────────────────────────────
+  const filtered = useMemo(() => localRows.filter((row) => {
+    const q = search.toLowerCase();
+    if (q && !row.restaurant.name.toLowerCase().includes(q) && !row.ownerEmail?.toLowerCase().includes(q)) return false;
+    if (filterPlan !== "all" && row.sub.plan !== filterPlan) return false;
+    if (filterStatus !== "all") {
+      const d = daysToExpiry(row.sub);
+      if (filterStatus === "active" && (!row.restaurant.active || (d !== null && d < 0))) return false;
+      if (filterStatus === "expiring" && !(d !== null && d >= 0 && d <= 3)) return false;
+      if (filterStatus === "expired" && !(d !== null && d < 0)) return false;
+      if (filterStatus === "suspended" && row.restaurant.active) return false;
+    }
+    return true;
+  }), [localRows, search, filterPlan, filterStatus]);
+
+  // ── Actions ───────────────────────────────────────────────────────────────
+  async function toggleSuspend(row: RestaurantRow) {
+    const id = row.restaurant.id;
+    setLoading(id);
+    const active = !row.restaurant.active;
+    await fetch("/api/super-admin/restaurants", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, active }) });
+    setLocalRows((prev) => prev.map((r) => r.restaurant.id === id ? { ...r, restaurant: { ...r.restaurant, active } } : r));
+    setLoading(null);
+  }
+
+  async function changePlan(row: RestaurantRow, plan: PlanId) {
+    const restaurantId = row.restaurant.id;
+    setLoading(restaurantId + "-plan");
+    await fetch("/api/super-admin/subscriptions", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, plan }) });
+    setLocalRows((prev) => prev.map((r) => r.restaurant.id === restaurantId ? { ...r, sub: { ...r.sub, plan } } : r));
+    setLoading(null);
+  }
+
+  async function extendSub(row: RestaurantRow, days: number) {
+    const restaurantId = row.restaurant.id;
+    setLoading(restaurantId + "-extend");
+    await fetch("/api/super-admin/subscriptions", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, extendDays: days }) });
+    // optimistic update
+    const newDate = new Date();
+    newDate.setDate(newDate.getDate() + days);
+    setLocalRows((prev) => prev.map((r) => r.restaurant.id === restaurantId ? { ...r, sub: { ...r.sub, nextBilling: newDate.toISOString(), status: "active" as SubscriptionStatus } } : r));
+    setLoading(null);
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────
+  return (
+    <div className="min-h-screen bg-neutral-50">
+      {/* Header */}
+      <header className="border-b bg-white px-5 py-3 flex items-center justify-between shadow-sm">
+        <div className="flex items-center gap-3">
+          <span className="text-xl font-black text-[#E8552A]">Salur</span>
+          <span className="text-neutral-300">|</span>
+          <span className="text-sm font-semibold text-neutral-600">Panel de Plataforma</span>
+        </div>
+        <div className="flex gap-1">
+          {TABS.map((t) => (
+            <button key={t} onClick={() => setTab(t)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${tab === t ? "bg-[#E8552A] text-white" : "text-neutral-500 hover:bg-neutral-100"}`}>
+              {t}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-6xl p-5 space-y-5">
+
+        {/* ── DASHBOARD ─────────────────────────────────────────────────────── */}
+        {tab === "Dashboard" && (
+          <>
+            <h1 className="text-2xl font-black text-neutral-800">Dashboard</h1>
+
+            {/* KPI grid */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Kpi icon="🏪" label="Total restaurantes" value={String(stats.total)} sub="registrados" />
+              <Kpi icon="✅" label="Activos" value={String(stats.active)} sub="en operación" color="text-emerald-600" />
+              <Kpi icon="⛔" label="Suspendidos" value={String(stats.suspended)} sub="sin acceso" color="text-red-500" />
+              <Kpi icon="🧪" label="En prueba" value={String(stats.trialing)} sub="período trial" color="text-blue-500" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Kpi icon="📅" label="Suscripciones mes" value={String(stats.monthly)} sub="plan mensual" />
+              <Kpi icon="📆" label="Suscripciones año" value={String(stats.annual)} sub="plan anual" />
+              <Kpi icon="⚠️" label="Próx. a vencer" value={String(stats.expiring)} sub="≤ 3 días" color="text-amber-600" />
+              <Kpi icon="🔴" label="Vencidas" value={String(stats.expired)} sub="sin pago" color="text-red-500" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2">
+              <Kpi icon="💵" label="MRR estimado" value={formatMoney(mrr, "MXN")} sub="ingresos del mes" color="text-[#E8552A]" large />
+              <Kpi icon="📈" label="ARR estimado" value={formatMoney(arr, "MXN")} sub="ingresos anuales" color="text-[#E8552A]" large />
+            </div>
+
+            {/* Charts */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl bg-white p-5 shadow-sm">
+                <h3 className="mb-4 font-bold text-neutral-700">Distribución por plan</h3>
+                <BarChart data={planDist} />
+              </div>
+              <div className="rounded-2xl bg-white p-5 shadow-sm">
+                <h3 className="mb-4 font-bold text-neutral-700">Estado de suscripciones</h3>
+                <BarChart data={[
+                  { label: "Activas", value: stats.active - stats.expiring, color: "#10b981" },
+                  { label: "Próx. vencer", value: stats.expiring, color: "#f59e0b" },
+                  { label: "Vencidas", value: stats.expired, color: "#ef4444" },
+                  { label: "Suspendidas", value: stats.suspended, color: "#6b7280" },
+                  { label: "Trial", value: stats.trialing, color: "#6366f1" },
+                ]} />
+              </div>
+            </div>
+
+            {/* Alertas */}
+            {stats.expiring > 0 && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <p className="font-semibold text-amber-800">⚠️ {stats.expiring} restaurante{stats.expiring > 1 ? "s" : ""} vence{stats.expiring === 1 ? "" : "n"} en los próximos 3 días</p>
+                <p className="text-sm text-amber-600 mt-1">Contacta a los propietarios para renovar su suscripción.</p>
+                <button onClick={() => setTab("Restaurantes")} className="mt-2 text-sm font-semibold text-amber-700 underline">Ver en Restaurantes →</button>
+              </div>
+            )}
+            {stats.expired > 0 && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
+                <p className="font-semibold text-red-700">🔴 {stats.expired} restaurante{stats.expired > 1 ? "s" : ""} con suscripción vencida</p>
+                <p className="text-sm text-red-500 mt-1">Tienen 5 días de tolerancia antes de suspensión automática.</p>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ── RESTAURANTES ──────────────────────────────────────────────────── */}
+        {tab === "Restaurantes" && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-2xl font-black text-neutral-800">Restaurantes</h1>
+              <div className="flex flex-wrap gap-2">
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." className="rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none focus:border-[#E8552A] w-44" />
+                <select value={filterPlan} onChange={(e) => setFilterPlan(e.target.value as PlanId | "all")} className="rounded-xl border border-neutral-200 px-2 py-1.5 text-sm">
+                  <option value="all">Todos los planes</option>
+                  {PLAN_LIST.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as typeof filterStatus)} className="rounded-xl border border-neutral-200 px-2 py-1.5 text-sm">
+                  <option value="all">Todos los estados</option>
+                  <option value="active">Activos</option>
+                  <option value="expiring">Próx. a vencer</option>
+                  <option value="expired">Vencidos</option>
+                  <option value="suspended">Suspendidos</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="text-sm text-neutral-500">{filtered.length} de {localRows.length} restaurantes</div>
+
+            <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-neutral-50 text-xs uppercase text-neutral-400 border-b">
+                  <tr>
+                    <th className="p-3">Restaurante</th>
+                    <th className="p-3">Propietario</th>
+                    <th className="p-3">Plan</th>
+                    <th className="p-3">Período</th>
+                    <th className="p-3">Vencimiento</th>
+                    <th className="p-3">Estado</th>
+                    <th className="p-3">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {filtered.map((row) => {
+                    const { label, color } = subStatusLabel(row.sub, row.restaurant);
+                    const expiry = row.sub.nextBilling ? new Date(row.sub.nextBilling).toLocaleDateString("es-MX") : row.sub.trialEnd ? `Trial hasta ${new Date(row.sub.trialEnd).toLocaleDateString("es-MX")}` : "—";
+                    return (
+                      <tr key={row.restaurant.id} className="hover:bg-neutral-50">
+                        <td className="p-3">
+                          <a href={`/r/${row.restaurant.slug}`} target="_blank" className="font-semibold text-[#E8552A] hover:underline">{row.restaurant.name}</a>
+                          <p className="text-xs text-neutral-400">{row.restaurant.slug}</p>
+                        </td>
+                        <td className="p-3">
+                          <p className="font-medium">{row.ownerName ?? "—"}</p>
+                          <p className="text-xs text-neutral-400">{row.ownerEmail ?? "—"}</p>
+                        </td>
+                        <td className="p-3">
+                          <select
+                            value={row.sub.plan}
+                            onChange={(e) => changePlan(row, e.target.value as PlanId)}
+                            disabled={loading === row.restaurant.id + "-plan"}
+                            className="rounded-lg border border-neutral-200 px-2 py-1 text-xs"
+                          >
+                            {PLAN_LIST.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                          </select>
+                        </td>
+                        <td className="p-3 text-xs text-neutral-500 capitalize">{row.sub.period === "annual" ? "Anual" : "Mensual"}</td>
+                        <td className="p-3 text-xs text-neutral-600">{expiry}</td>
+                        <td className="p-3">
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${color}`}>{label}</span>
+                        </td>
+                        <td className="p-3">
+                          <div className="flex gap-1 flex-wrap">
+                            <button
+                              onClick={() => toggleSuspend(row)}
+                              disabled={loading === row.restaurant.id}
+                              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${row.restaurant.active ? "bg-red-50 text-red-600 hover:bg-red-100" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                            >
+                              {loading === row.restaurant.id ? "…" : row.restaurant.active ? "Suspender" : "Reactivar"}
+                            </button>
+                            <button
+                              onClick={() => extendSub(row, 30)}
+                              disabled={loading === row.restaurant.id + "-extend"}
+                              className="rounded-lg bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition"
+                            >
+                              {loading === row.restaurant.id + "-extend" ? "…" : "+30 días"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filtered.length === 0 && (
+                    <tr><td colSpan={7} className="p-8 text-center text-neutral-400">Sin resultados</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {/* ── SUSCRIPCIONES ─────────────────────────────────────────────────── */}
+        {tab === "Suscripciones" && (
+          <>
+            <h1 className="text-2xl font-black text-neutral-800">Suscripciones</h1>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <Kpi icon="✅" label="Activas" value={String(stats.active)} sub="" color="text-emerald-600" />
+              <Kpi icon="⚠️" label="Próx. vencer" value={String(stats.expiring)} sub="≤ 3 días" color="text-amber-600" />
+              <Kpi icon="🔴" label="Vencidas" value={String(stats.expired)} sub="" color="text-red-500" />
+              <Kpi icon="⛔" label="Suspendidas" value={String(stats.suspended)} sub="" />
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-neutral-50 text-xs uppercase text-neutral-400 border-b">
+                  <tr>
+                    <th className="p-3">Restaurante</th>
+                    <th className="p-3">Plan</th>
+                    <th className="p-3">Inicio</th>
+                    <th className="p-3">Vencimiento</th>
+                    <th className="p-3">Estado</th>
+                    <th className="p-3">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {localRows.map((row) => {
+                    const { label, color } = subStatusLabel(row.sub, row.restaurant);
+                    const days = daysToExpiry(row.sub);
+                    return (
+                      <tr key={row.restaurant.id} className={`hover:bg-neutral-50 ${days !== null && days < 0 && days >= -5 ? "bg-orange-50/50" : days !== null && days < -5 ? "bg-red-50/50" : ""}`}>
+                        <td className="p-3 font-semibold">{row.restaurant.name}</td>
+                        <td className="p-3">{PLAN_LIST.find((p) => p.id === row.sub.plan)?.name}</td>
+                        <td className="p-3 text-xs text-neutral-500">{row.sub.trialStart ? new Date(row.sub.trialStart).toLocaleDateString("es-MX") : "—"}</td>
+                        <td className="p-3 text-xs text-neutral-600">
+                          {row.sub.nextBilling ? new Date(row.sub.nextBilling).toLocaleDateString("es-MX") :
+                            row.sub.trialEnd ? new Date(row.sub.trialEnd).toLocaleDateString("es-MX") : "—"}
+                          {days !== null && (
+                            <span className={`ml-1 text-[10px] font-semibold ${days < 0 ? "text-red-500" : days <= 3 ? "text-amber-600" : "text-neutral-400"}`}>
+                              {days < 0 ? `(${-days}d vencida)` : `(${days}d)`}
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${color}`}>{label}</span></td>
+                        <td className="p-3">
+                          <div className="flex gap-1 flex-wrap">
+                            <button onClick={() => extendSub(row, 30)} disabled={loading === row.restaurant.id + "-extend"}
+                              className="rounded-lg bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100">
+                              {loading === row.restaurant.id + "-extend" ? "…" : "+30d"}
+                            </button>
+                            <button onClick={() => extendSub(row, 365)} disabled={loading === row.restaurant.id + "-extend"}
+                              className="rounded-lg bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
+                              +1 año
+                            </button>
+                            {!row.restaurant.active && (
+                              <button onClick={() => toggleSuspend(row)} disabled={loading === row.restaurant.id}
+                                className="rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                                Reactivar
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="rounded-2xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-800">
+              <p className="font-semibold">📋 Reglas de tolerancia y suspensión</p>
+              <ul className="mt-2 space-y-1 text-blue-700 text-xs">
+                <li>• Se notifica al propietario <b>3 días antes</b> del vencimiento</li>
+                <li>• Al vencer, el restaurante entra en <b>5 días de tolerancia</b> (acceso limitado)</li>
+                <li>• Después de 5 días sin pago, la cuenta se <b>suspende automáticamente</b></li>
+                <li>• El propietario puede reactivar pagando en cualquier momento</li>
+              </ul>
+            </div>
+          </>
+        )}
+
+        {/* ── PLANES ────────────────────────────────────────────────────────── */}
+        {tab === "Planes" && (
+          <>
+            <h1 className="text-2xl font-black text-neutral-800">Planes comerciales</h1>
+            <p className="text-sm text-neutral-500">Los precios actuales se configuran en <code className="bg-neutral-100 px-1 rounded">src/lib/plans.ts</code>. Próximamente: editor visual de planes.</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {PLAN_LIST.map((p) => (
+                <div key={p.id} className="rounded-2xl bg-white p-5 shadow-sm border-2 border-transparent hover:border-[#E8552A] transition">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-lg font-black">{p.name}</h3>
+                    <span className="text-xs rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">
+                      {localRows.filter((r) => r.sub.plan === p.id).length} restaurantes
+                    </span>
+                  </div>
+                  <p className="text-2xl font-black text-[#E8552A]">{formatMoney(p.priceMonthly, "MXN")}<span className="text-sm font-normal text-neutral-400">/mes</span></p>
+                  <p className="text-sm text-neutral-400">{formatMoney(p.priceAnnual, "MXN")}/año</p>
+                  <div className="mt-4 space-y-2 text-sm text-neutral-600">
+                    <div className="flex justify-between"><span>Productos</span><b>{p.maxProducts ?? "Ilimitados"}</b></div>
+                    <div className="flex justify-between"><span>Idiomas</span><b>{p.languages}</b></div>
+                    <div className="flex justify-between"><span>Video</span><b>{p.video ? "✓" : "—"}</b></div>
+                    <div className="flex justify-between"><span>Chatbot</span><b className="capitalize">{p.chatbot === "none" ? "—" : p.chatbot}</b></div>
+                    <div className="flex justify-between"><span>Analítica</span><b className="capitalize">{p.analytics}</b></div>
+                    <div className="flex justify-between"><span>Dominio propio</span><b>{p.customDomain ? "✓" : "—"}</b></div>
+                    <div className="flex justify-between"><span>Soporte</span><b>{p.support}</b></div>
+                  </div>
+                  <div className="mt-4 text-center">
+                    <span className="text-xs text-neutral-400">MRR de este plan: <b>{formatMoney(localRows.filter((r) => r.sub.plan === p.id && r.restaurant.active).length * p.priceMonthly, "MXN")}</b></span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ icon, label, value, sub, color, large }: { icon: string; label: string; value: string; sub: string; color?: string; large?: boolean }) {
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-sm">
+      <div className="text-xl">{icon}</div>
+      <div className={`mt-1 font-black ${large ? "text-2xl" : "text-xl"} ${color ?? "text-neutral-800"}`}>{value}</div>
+      <div className="text-xs font-semibold text-neutral-600">{label}</div>
+      {sub && <div className="text-[11px] text-neutral-400">{sub}</div>}
+    </div>
+  );
+}
