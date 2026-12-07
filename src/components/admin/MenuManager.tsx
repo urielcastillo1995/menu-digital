@@ -21,7 +21,7 @@ export default function MenuManager({
   menu: ResolvedMenu;
 }) {
   const router = useRouter();
-  const canEdit = role === "RESTAURANT_ADMIN";
+  const canEdit = role === "RESTAURANT_ADMIN" || role === "SUPER_ADMIN";
   const atLimit = maxProducts !== null && products.length >= maxProducts;
 
   const [cats, setCats] = useState<Category[]>(categories);
