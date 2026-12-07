@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import type { Restaurant, Subscription, PlanId, SubscriptionStatus } from "@/lib/types";
-import { PLAN_LIST } from "@/lib/plans";
+import type { Restaurant, Subscription, PlanId, SubscriptionStatus, PlanDef } from "@/lib/types";
+import { PLAN_LIST, PLANS } from "@/lib/plans";
 import { formatMoney } from "@/lib/currency";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -88,6 +88,44 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "expiring" | "expired" | "suspended">("all");
   const [loading, setLoading] = useState<string | null>(null);
   const [localRows, setLocalRows] = useState(rows);
+
+  // ── Plans editor state ────────────────────────────────────────────────────
+  const [editingPlan, setEditingPlan] = useState<PlanId | null>(null);
+  const [planDraft, setPlanDraft] = useState<Record<PlanId, PlanDef>>({ ...PLANS });
+  const [planSaving, setPlanSaving] = useState(false);
+  const [planSaved, setPlanSaved] = useState(false);
+
+  function startEdit(id: PlanId) {
+    setEditingPlan(id);
+    setPlanSaved(false);
+  }
+  function cancelEdit() { setEditingPlan(null); }
+  function patchDraft(id: PlanId, field: keyof PlanDef, raw: string) {
+    setPlanDraft((prev) => {
+      const plan = { ...prev[id] };
+      if (field === "priceMonthly" || field === "priceAnnual" || field === "languages") {
+        (plan as Record<string, unknown>)[field] = Number(raw) || 0;
+      } else if (field === "maxProducts") {
+        (plan as Record<string, unknown>)[field] = raw === "" || raw === "0" ? null : Number(raw);
+      } else if (field === "video" || field === "customDomain" || field === "currencyConverter") {
+        (plan as Record<string, unknown>)[field] = raw === "true";
+      } else {
+        (plan as Record<string, unknown>)[field] = raw;
+      }
+      return { ...prev, [id]: plan };
+    });
+  }
+  async function savePlan(id: PlanId) {
+    setPlanSaving(true);
+    await fetch("/api/super-admin/plans", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [id]: planDraft[id] }),
+    });
+    setPlanSaving(false);
+    setPlanSaved(true);
+    setEditingPlan(null);
+  }
 
   // ── Stats ─────────────────────────────────────────────────────────────────
   const stats = useMemo(() => {
@@ -445,33 +483,115 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
         {/* ── PLANES ────────────────────────────────────────────────────────── */}
         {tab === "Planes" && (
           <>
-            <h1 className="text-2xl font-black text-neutral-800">Planes comerciales</h1>
-            <p className="text-sm text-neutral-500">Los precios actuales se configuran en <code className="bg-neutral-100 px-1 rounded">src/lib/plans.ts</code>. Próximamente: editor visual de planes.</p>
+            <div className="flex items-center justify-between">
+              <h1 className="text-2xl font-black text-neutral-800">Planes comerciales</h1>
+              {planSaved && <span className="text-sm text-emerald-600 font-semibold">✓ Guardado</span>}
+            </div>
+            <p className="text-sm text-neutral-500">Haz clic en <b>Editar</b> en cualquier plan para cambiar precios y características.</p>
+
             <div className="grid gap-4 sm:grid-cols-3">
-              {PLAN_LIST.map((p) => (
-                <div key={p.id} className="rounded-2xl bg-white p-5 shadow-sm border-2 border-transparent hover:border-[#E8552A] transition">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-lg font-black">{p.name}</h3>
-                    <span className="text-xs rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">
-                      {localRows.filter((r) => r.sub.plan === p.id).length} restaurantes
-                    </span>
+              {PLAN_LIST.map((p) => {
+                const draft = planDraft[p.id];
+                const isEditing = editingPlan === p.id;
+                const count = localRows.filter((r) => r.sub.plan === p.id).length;
+                return (
+                  <div key={p.id} className={`rounded-2xl bg-white p-5 shadow-sm border-2 transition ${isEditing ? "border-[#E8552A]" : "border-transparent hover:border-neutral-200"}`}>
+                    {/* Header */}
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-lg font-black">{p.name}</h3>
+                      <span className="text-xs rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">{count} rest.</span>
+                    </div>
+
+                    {isEditing ? (
+                      /* ── Edit mode ── */
+                      <div className="space-y-3 text-sm">
+                        <label className="block">
+                          <span className="text-xs text-neutral-500 font-medium">Precio mensual (MXN)</span>
+                          <input type="number" value={draft.priceMonthly} onChange={(e) => patchDraft(p.id, "priceMonthly", e.target.value)}
+                            className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm font-bold text-[#E8552A] focus:border-[#E8552A] outline-none" />
+                        </label>
+                        <label className="block">
+                          <span className="text-xs text-neutral-500 font-medium">Precio anual (MXN)</span>
+                          <input type="number" value={draft.priceAnnual} onChange={(e) => patchDraft(p.id, "priceAnnual", e.target.value)}
+                            className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-[#E8552A] outline-none" />
+                        </label>
+                        <label className="block">
+                          <span className="text-xs text-neutral-500 font-medium">Máx. productos (vacío = ilimitados)</span>
+                          <input type="number" value={draft.maxProducts ?? ""} placeholder="Ilimitados" onChange={(e) => patchDraft(p.id, "maxProducts", e.target.value)}
+                            className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-[#E8552A] outline-none" />
+                        </label>
+                        <label className="block">
+                          <span className="text-xs text-neutral-500 font-medium">Idiomas</span>
+                          <input type="number" value={draft.languages} onChange={(e) => patchDraft(p.id, "languages", e.target.value)}
+                            className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-[#E8552A] outline-none" />
+                        </label>
+                        <label className="flex items-center justify-between">
+                          <span className="text-xs text-neutral-500 font-medium">Video</span>
+                          <input type="checkbox" checked={draft.video} onChange={(e) => patchDraft(p.id, "video", String(e.target.checked))} className="w-4 h-4 accent-[#E8552A]" />
+                        </label>
+                        <label className="block">
+                          <span className="text-xs text-neutral-500 font-medium">Chatbot</span>
+                          <select value={draft.chatbot} onChange={(e) => patchDraft(p.id, "chatbot", e.target.value)}
+                            className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-[#E8552A] outline-none">
+                            <option value="none">— Ninguno</option>
+                            <option value="basic">Basic</option>
+                            <option value="advanced">Advanced</option>
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="text-xs text-neutral-500 font-medium">Analítica</span>
+                          <select value={draft.analytics} onChange={(e) => patchDraft(p.id, "analytics", e.target.value)}
+                            className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-[#E8552A] outline-none">
+                            <option value="basic">Basic</option>
+                            <option value="full">Full</option>
+                            <option value="export">Export</option>
+                          </select>
+                        </label>
+                        <label className="flex items-center justify-between">
+                          <span className="text-xs text-neutral-500 font-medium">Dominio propio</span>
+                          <input type="checkbox" checked={draft.customDomain} onChange={(e) => patchDraft(p.id, "customDomain", String(e.target.checked))} className="w-4 h-4 accent-[#E8552A]" />
+                        </label>
+                        <label className="block">
+                          <span className="text-xs text-neutral-500 font-medium">Soporte</span>
+                          <input type="text" value={draft.support} onChange={(e) => patchDraft(p.id, "support", e.target.value)}
+                            className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-[#E8552A] outline-none" />
+                        </label>
+                        <div className="flex gap-2 pt-1">
+                          <button onClick={() => savePlan(p.id)} disabled={planSaving}
+                            className="flex-1 rounded-xl bg-[#E8552A] py-2 text-sm font-bold text-white disabled:opacity-60">
+                            {planSaving ? "Guardando…" : "✓ Guardar"}
+                          </button>
+                          <button onClick={cancelEdit} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-500 hover:bg-neutral-50">
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      /* ── View mode ── */
+                      <>
+                        <p className="text-2xl font-black text-[#E8552A]">{formatMoney(draft.priceMonthly, "MXN")}<span className="text-sm font-normal text-neutral-400">/mes</span></p>
+                        <p className="text-sm text-neutral-400 mb-4">{formatMoney(draft.priceAnnual, "MXN")}/año</p>
+                        <div className="space-y-2 text-sm text-neutral-600">
+                          <div className="flex justify-between"><span>Productos</span><b>{draft.maxProducts ?? "Ilimitados"}</b></div>
+                          <div className="flex justify-between"><span>Idiomas</span><b>{draft.languages}</b></div>
+                          <div className="flex justify-between"><span>Video</span><b>{draft.video ? "✓" : "—"}</b></div>
+                          <div className="flex justify-between"><span>Chatbot</span><b className="capitalize">{draft.chatbot === "none" ? "—" : draft.chatbot}</b></div>
+                          <div className="flex justify-between"><span>Analítica</span><b className="capitalize">{draft.analytics}</b></div>
+                          <div className="flex justify-between"><span>Dominio propio</span><b>{draft.customDomain ? "✓" : "—"}</b></div>
+                          <div className="flex justify-between"><span>Soporte</span><b>{draft.support}</b></div>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between">
+                          <span className="text-xs text-neutral-400">MRR: <b>{formatMoney(count * draft.priceMonthly, "MXN")}</b></span>
+                          <button onClick={() => startEdit(p.id)}
+                            className="rounded-lg bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-600 hover:bg-neutral-200 transition">
+                            ✏️ Editar
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
-                  <p className="text-2xl font-black text-[#E8552A]">{formatMoney(p.priceMonthly, "MXN")}<span className="text-sm font-normal text-neutral-400">/mes</span></p>
-                  <p className="text-sm text-neutral-400">{formatMoney(p.priceAnnual, "MXN")}/año</p>
-                  <div className="mt-4 space-y-2 text-sm text-neutral-600">
-                    <div className="flex justify-between"><span>Productos</span><b>{p.maxProducts ?? "Ilimitados"}</b></div>
-                    <div className="flex justify-between"><span>Idiomas</span><b>{p.languages}</b></div>
-                    <div className="flex justify-between"><span>Video</span><b>{p.video ? "✓" : "—"}</b></div>
-                    <div className="flex justify-between"><span>Chatbot</span><b className="capitalize">{p.chatbot === "none" ? "—" : p.chatbot}</b></div>
-                    <div className="flex justify-between"><span>Analítica</span><b className="capitalize">{p.analytics}</b></div>
-                    <div className="flex justify-between"><span>Dominio propio</span><b>{p.customDomain ? "✓" : "—"}</b></div>
-                    <div className="flex justify-between"><span>Soporte</span><b>{p.support}</b></div>
-                  </div>
-                  <div className="mt-4 text-center">
-                    <span className="text-xs text-neutral-400">MRR de este plan: <b>{formatMoney(localRows.filter((r) => r.sub.plan === p.id && r.restaurant.active).length * p.priceMonthly, "MXN")}</b></span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}
