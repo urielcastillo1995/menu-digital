@@ -28,14 +28,21 @@ export default async function SuperAdminPage() {
     }
   }
   const subsMap = new Map<string, Subscription>();
+  const createdAtMap = new Map<string, string>();
   if (admin) {
-    const { data: allSubs } = await admin.from("subscriptions").select("*");
-    for (const s of allSubs ?? []) {
+    const [subsRes, datesRes] = await Promise.all([
+      admin.from("subscriptions").select("*"),
+      admin.from("restaurants").select("id, created_at"),
+    ]);
+    for (const s of subsRes.data ?? []) {
       subsMap.set(s.restaurant_id, {
         restaurantId: s.restaurant_id, plan: s.plan, period: s.period,
         status: s.status, trialStart: s.trial_start, trialEnd: s.trial_end,
         nextBilling: s.next_billing,
       });
+    }
+    for (const r of datesRes.data ?? []) {
+      createdAtMap.set(r.id, r.created_at);
     }
   }
 
@@ -72,6 +79,7 @@ export default async function SuperAdminPage() {
         ownerEmail,
         productCount: products.length,
         orderCount: orders.length,
+        createdAt: createdAtMap.get(restaurant.id),
       };
     })
   );

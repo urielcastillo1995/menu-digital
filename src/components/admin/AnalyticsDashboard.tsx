@@ -63,6 +63,28 @@ export default function AnalyticsDashboard({ orders, currency }: { orders: Order
   const payEntries = Object.entries(data.payTotals).sort((a, c) => c[1] - a[1]);
   const payMax = Math.max(1, ...payEntries.map(([, n]) => n));
 
+  // Last 12 months aggregated from all orders (real data)
+  const monthlyData = useMemo(() => {
+    const byMonth = new Map<string, { revenue: number; count: number }>();
+    for (const o of orders) {
+      const d = new Date(o.createdAt);
+      if (isNaN(d.getTime())) continue;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const prev = byMonth.get(key) ?? { revenue: 0, count: 0 };
+      byMonth.set(key, { revenue: prev.revenue + o.total, count: prev.count + 1 });
+    }
+    const result = [];
+    const now = new Date();
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("es-MX", { month: "short" });
+      const agg = byMonth.get(key) ?? { revenue: 0, count: 0 };
+      result.push({ label, revenue: agg.revenue, count: agg.count });
+    }
+    return result;
+  }, [orders]);
+
   const shift = (delta: number) => {
     const d = new Date(year, month + delta, 1);
     setYear(d.getFullYear());
@@ -167,6 +189,79 @@ export default function AnalyticsDashboard({ orders, currency }: { orders: Order
           </ul>
         </div>
       </div>
+
+      {/* Monthly charts — real data from all orders */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Ingresos mensuales */}
+        <div className="rounded-2xl bg-white p-5 shadow-sm">
+          <h2 className="mb-1 font-semibold">Ingresos mensuales</h2>
+          <p className="mb-4 text-xs text-neutral-400">Últimos 12 meses</p>
+          {monthlyData.every((m) => m.revenue === 0) ? (
+            <p className="py-6 text-center text-sm text-neutral-400">Sin pedidos registrados aún.</p>
+          ) : (
+            <MonthlyBarChart
+              data={monthlyData.map((m) => ({ label: m.label, value: m.revenue }))}
+              format="currency"
+              currency={currency}
+            />
+          )}
+        </div>
+
+        {/* Crecimiento (pedidos por mes) */}
+        <div className="rounded-2xl bg-white p-5 shadow-sm">
+          <h2 className="mb-1 font-semibold">Crecimiento de pedidos</h2>
+          <p className="mb-4 text-xs text-neutral-400">Últimos 12 meses</p>
+          {monthlyData.every((m) => m.count === 0) ? (
+            <p className="py-6 text-center text-sm text-neutral-400">Sin pedidos registrados aún.</p>
+          ) : (
+            <MonthlyBarChart
+              data={monthlyData.map((m) => ({ label: m.label, value: m.count }))}
+              format="number"
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MonthlyBarChart({
+  data,
+  format,
+  currency,
+}: {
+  data: { label: string; value: number }[];
+  format: "number" | "currency";
+  currency?: CurrencyCode;
+}) {
+  const max = Math.max(1, ...data.map((d) => d.value));
+  return (
+    <div className="flex h-32 items-end gap-[3px]">
+      {data.map((d, i) => {
+        const pct = Math.max(2, (d.value / max) * 100);
+        const isLatest = i === data.length - 1;
+        const valLabel =
+          format === "currency" && currency
+            ? d.value >= 1000
+              ? `$${(d.value / 1000).toFixed(1)}k`
+              : `$${d.value}`
+            : String(d.value);
+        return (
+          <div key={d.label} className="flex flex-1 flex-col items-center gap-1" title={valLabel}>
+            <span className="text-[8px] font-semibold text-neutral-500">{d.value > 0 ? valLabel : ""}</span>
+            <div className="flex w-full flex-1 items-end">
+              <div
+                className="w-full rounded-t transition-all"
+                style={{
+                  height: `${pct}%`,
+                  background: isLatest ? "#E8552A" : d.value > 0 ? "rgba(232,85,42,0.4)" : "rgba(0,0,0,0.06)",
+                }}
+              />
+            </div>
+            <span className="text-[8px] text-neutral-400">{d.label}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

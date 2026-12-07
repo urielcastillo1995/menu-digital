@@ -13,6 +13,7 @@ export interface RestaurantRow {
   ownerEmail?: string;
   productCount: number;
   orderCount: number;
+  createdAt?: string;
 }
 
 interface Props {
@@ -50,13 +51,15 @@ function daysToExpiry(sub: Subscription) {
 }
 
 // ─── Mini bar chart ───────────────────────────────────────────────────────────
-function BarChart({ data }: { data: { label: string; value: number; color?: string }[] }) {
+function BarChart({ data, format = "number" }: { data: { label: string; value: number; color?: string }[]; format?: "number" | "currency" }) {
   const max = Math.max(...data.map((d) => d.value), 1);
   return (
     <div className="flex items-end gap-2 h-28">
       {data.map((d) => (
         <div key={d.label} className="flex flex-col items-center flex-1 gap-1">
-          <span className="text-[10px] text-neutral-500 font-semibold">{d.value}</span>
+          <span className="text-[10px] text-neutral-500 font-semibold">
+            {format === "currency" ? `$${(d.value / 1000).toFixed(1)}k` : d.value}
+          </span>
           <div className="w-full rounded-t-lg" style={{ height: `${Math.max((d.value / max) * 96, 4)}px`, backgroundColor: d.color ?? "#E8552A", opacity: 0.85 }} />
           <span className="text-[10px] text-neutral-400 text-center leading-tight">{d.label}</span>
         </div>
@@ -189,6 +192,37 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
     value: localRows.filter((r) => r.sub.plan === p.id).length,
     color: p.id === "basico" ? "#6366f1" : p.id === "pro" ? "#E8552A" : "#10b981",
   })), [localRows]);
+
+  // MRR broken down by plan (real data from subscriptions)
+  const mrrByPlan = useMemo(() => PLAN_LIST.map((p) => {
+    const planMrr = localRows.reduce((acc, row) => {
+      if (!row.restaurant.active || row.sub.status === "trialing") return acc;
+      if (row.sub.plan !== p.id) return acc;
+      const planDef = planDraft[p.id];
+      return acc + (row.sub.period === "annual" ? planDef.priceAnnual / 12 : planDef.priceMonthly);
+    }, 0);
+    return { label: p.name, value: Math.round(planMrr), color: p.id === "basico" ? "#6366f1" : p.id === "pro" ? "#E8552A" : "#10b981" };
+  }), [localRows, planDraft]);
+
+  // Cumulative restaurant growth grouped by creation month
+  const growthData = useMemo(() => {
+    const byMonth = new Map<string, number>();
+    for (const row of localRows) {
+      if (row.createdAt) {
+        const month = row.createdAt.slice(0, 7);
+        byMonth.set(month, (byMonth.get(month) ?? 0) + 1);
+      }
+    }
+    if (byMonth.size === 0) return [];
+    const months = [...byMonth.keys()].sort();
+    let cumulative = 0;
+    return months.map((m) => {
+      cumulative += byMonth.get(m)!;
+      const [yr, mo] = m.split("-");
+      const label = new Date(Number(yr), Number(mo) - 1).toLocaleDateString("es-MX", { month: "short", year: "2-digit" });
+      return { label, value: cumulative, color: "#E8552A" };
+    });
+  }, [localRows]);
 
   // ── Filtered restaurants ──────────────────────────────────────────────────
   const filtered = useMemo(() => localRows.filter((row) => {
@@ -343,14 +377,14 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
               <Kpi icon="📈" label="ARR estimado" value={formatMoney(arr, "MXN")} sub="ingresos anuales" color="text-[#E8552A]" large />
             </div>
 
-            {/* Charts */}
+            {/* Charts row 1 */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl bg-white p-5 shadow-sm">
                 <h3 className="mb-4 font-bold text-neutral-700">Distribución por plan</h3>
                 <BarChart data={planDist} />
               </div>
               <div className="rounded-2xl bg-white p-5 shadow-sm">
-                <h3 className="mb-4 font-bold text-neutral-700">Estado de suscripciones</h3>
+                <h3 className="mb-4 font-bold text-neutral-700">Suscripciones activas vs vencidas</h3>
                 <BarChart data={[
                   { label: "Activas", value: stats.active - stats.expiring, color: "#10b981" },
                   { label: "Próx. vencer", value: stats.expiring, color: "#f59e0b" },
@@ -358,6 +392,28 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
                   { label: "Suspendidas", value: stats.suspended, color: "#6b7280" },
                   { label: "Trial", value: stats.trialing, color: "#6366f1" },
                 ]} />
+              </div>
+            </div>
+
+            {/* Charts row 2 */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl bg-white p-5 shadow-sm">
+                <h3 className="mb-1 font-bold text-neutral-700">Ingresos mensuales por plan</h3>
+                <p className="text-xs text-neutral-400 mb-4">MRR real de suscripciones activas</p>
+                {mrrByPlan.every((p) => p.value === 0) ? (
+                  <p className="text-sm text-neutral-400 text-center py-8">Sin ingresos activos aún</p>
+                ) : (
+                  <BarChart data={mrrByPlan} format="currency" />
+                )}
+              </div>
+              <div className="rounded-2xl bg-white p-5 shadow-sm">
+                <h3 className="mb-1 font-bold text-neutral-700">Crecimiento de restaurantes</h3>
+                <p className="text-xs text-neutral-400 mb-4">Acumulado por mes de registro</p>
+                {growthData.length === 0 ? (
+                  <p className="text-sm text-neutral-400 text-center py-8">Sin datos de registro aún</p>
+                ) : (
+                  <BarChart data={growthData} />
+                )}
               </div>
             </div>
 
