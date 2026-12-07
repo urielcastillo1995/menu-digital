@@ -17,7 +17,15 @@ interface OrderLite {
   items: { name: string; qty: number }[];
 }
 
-export default function AnalyticsDashboard({ orders, currency }: { orders: OrderLite[]; currency: CurrencyCode }) {
+export default function AnalyticsDashboard({
+  orders,
+  chatEvents,
+  currency,
+}: {
+  orders: OrderLite[];
+  chatEvents?: { createdAt: string }[];
+  currency: CurrencyCode;
+}) {
   const now = new Date();
   const money = (n: number) => formatMoney(n, currency);
 
@@ -51,8 +59,13 @@ export default function AnalyticsDashboard({ orders, currency }: { orders: Order
       typeTotals[o.type] = (typeTotals[o.type] ?? 0) + 1;
       payTotals[o.paymentMethod] = (payTotals[o.paymentMethod] ?? 0) + 1;
     }
-    return { days, total, count, typeTotals, payTotals };
-  }, [orders, year, month, daysInMonth]);
+    const chatCount = (chatEvents ?? []).filter((e) => {
+      const d = new Date(e.createdAt);
+      return !isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === month;
+    }).length;
+    const avg = count ? Math.round(total / count) : 0;
+    return { days, total, count, avg, chatCount, typeTotals, payTotals };
+  }, [orders, chatEvents, year, month, daysInMonth]);
 
   const maxDay = Math.max(1, ...data.days.map((d) => d.total));
   const day = Math.min(selDay, daysInMonth);
@@ -101,6 +114,14 @@ export default function AnalyticsDashboard({ orders, currency }: { orders: Order
           <p className="text-xs text-neutral-500">{money(data.total)} · {data.count} pedido{data.count === 1 ? "" : "s"}</p>
         </div>
         <button onClick={() => shift(1)} className="grid h-9 w-9 place-items-center rounded-full border border-neutral-200 text-lg hover:bg-neutral-50">▶</button>
+      </div>
+
+      {/* KPIs del mes seleccionado */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat icon="💰" label="Ingresos" value={money(data.total)} />
+        <Stat icon="🎯" label="Ticket prom." value={money(data.avg)} />
+        <Stat icon="🧾" label="Pedidos" value={String(data.count)} />
+        <Stat icon="🤖" label="Consultas IA" value={String(data.chatCount)} />
       </div>
 
       {/* Daily bars */}
@@ -221,6 +242,16 @@ export default function AnalyticsDashboard({ orders, currency }: { orders: Order
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function Stat({ icon, label, value }: { icon: string; label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-sm">
+      <div className="text-xl">{icon}</div>
+      <div className="mt-1 text-xl font-black">{value}</div>
+      <div className="text-xs text-neutral-500">{label}</div>
     </div>
   );
 }
