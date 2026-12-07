@@ -1,9 +1,11 @@
 import { requireSession } from "@/lib/admin-auth";
-import { getRestaurants, getSubscription, getProducts, getOrders } from "@/lib/data";
+import { getRestaurants, getProducts, getOrders } from "@/lib/data";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { flags } from "@/lib/env";
 import { PLANS } from "@/lib/plans";
+import { DEMO_SUBSCRIPTION } from "@/lib/seed";
 import SuperAdminClient, { type RestaurantRow } from "@/components/super/SuperAdminClient";
+import type { Subscription } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -11,32 +13,44 @@ export default async function SuperAdminPage() {
   await requireSession(["SUPER_ADMIN"]);
   const restaurants = await getRestaurants();
 
+  // Bulk-fetch all subscriptions with admin client (bypasses RLS)
+  const admin = flags.supabase ? getSupabaseAdmin() : null;
+  const subsMap = new Map<string, Subscription>();
+  if (admin) {
+    const { data: allSubs } = await admin.from("subscriptions").select("*");
+    for (const s of allSubs ?? []) {
+      subsMap.set(s.restaurant_id, {
+        restaurantId: s.restaurant_id, plan: s.plan, period: s.period,
+        status: s.status, trialStart: s.trial_start, trialEnd: s.trial_end,
+        nextBilling: s.next_billing,
+      });
+    }
+  }
+
   // Fetch all subscriptions + staff owners in parallel
   const rows: RestaurantRow[] = await Promise.all(
     restaurants.map(async (restaurant) => {
-      const [sub, products, orders] = await Promise.all([
-        getSubscription(restaurant.id),
+      const [products, orders] = await Promise.all([
         getProducts(restaurant.id),
         getOrders(restaurant.id),
       ]);
 
+      const sub: Subscription = subsMap.get(restaurant.id) ?? { ...DEMO_SUBSCRIPTION, restaurantId: restaurant.id };
+
       let ownerName: string | undefined;
       let ownerEmail: string | undefined;
 
-      if (flags.supabase) {
-        const admin = getSupabaseAdmin();
-        if (admin) {
-          const { data } = await admin
-            .from("staff")
-            .select("name,email")
-            .eq("restaurant_id", restaurant.id)
-            .eq("role", "RESTAURANT_ADMIN")
-            .order("created_at", { ascending: true })
-            .limit(1)
-            .maybeSingle();
-          ownerName = data?.name;
-          ownerEmail = data?.email;
-        }
+      if (admin) {
+        const { data } = await admin
+          .from("staff")
+          .select("name,email")
+          .eq("restaurant_id", restaurant.id)
+          .eq("role", "RESTAURANT_ADMIN")
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        ownerName = data?.name;
+        ownerEmail = data?.email;
       }
 
       return {
