@@ -5,6 +5,8 @@ import { flags } from "@/lib/env";
 import { PLANS } from "@/lib/plans";
 import SuperAdminClient, { type RestaurantRow } from "@/components/super/SuperAdminClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function SuperAdminPage() {
   await requireSession(["SUPER_ADMIN"]);
   const restaurants = await getRestaurants();

@@ -590,7 +590,8 @@ export async function updateSubscription(
       if (patch.period !== undefined) row.period = patch.period;
       if (patch.status !== undefined) row.status = patch.status;
       if (patch.nextBilling !== undefined) row.next_billing = patch.nextBilling;
-      await admin.from("subscriptions").update(row).eq("restaurant_id", restaurantId);
+      const { error: subErr } = await admin.from("subscriptions").update(row).eq("restaurant_id", restaurantId);
+      if (subErr) console.error("[updateSubscription] error:", subErr.message, { restaurantId, row });
       if (patch.plan !== undefined) {
         await admin.from("restaurants").update({ plan: patch.plan }).eq("id", restaurantId);
       }
