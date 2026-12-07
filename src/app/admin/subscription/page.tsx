@@ -1,6 +1,6 @@
 import { requireAccess } from "@/lib/admin-auth";
-import { getRestaurants, getSubscription, resolveRestaurantId, getActiveRestaurant, updateSubscription } from "@/lib/data";
-import { PLAN_LIST, PLANS } from "@/lib/plans";
+import { getRestaurants, getSubscription, resolveRestaurantId, getActiveRestaurant, updateSubscription, getEffectivePlans } from "@/lib/data";
+
 import { formatMoney } from "@/lib/currency";
 import { stripe, hasPrice } from "@/lib/stripe";
 import { getPayment, parseRef } from "@/lib/mercadopago";
@@ -8,6 +8,8 @@ import { flags } from "@/lib/env";
 import AdminShell from "@/components/admin/AdminShell";
 import PlanSwitcher from "@/components/admin/PlanSwitcher";
 import type { BillingPeriod, PlanId } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
 
 export default async function SubscriptionPage({
   searchParams,
@@ -60,7 +62,8 @@ export default async function SubscriptionPage({
   const restaurants = await getRestaurants();
   const r = (await getActiveRestaurant(session)) ?? restaurants[0];
   const sub = await getSubscription(r.id);
-  const plan = PLANS[sub.plan];
+  const effectivePlans = await getEffectivePlans();
+  const plan = effectivePlans[sub.plan];
   const mpReady = flags.mercadopago;
   const processorName = mpReady ? "Mercado Pago" : flags.stripe ? "Stripe Billing" : null;
 
@@ -94,7 +97,7 @@ export default async function SubscriptionPage({
 
       <h2 className="mb-2 mt-6 font-semibold">Cambiar de plan</h2>
       <div className="grid gap-3 md:grid-cols-3">
-        {PLAN_LIST.map((p) => (
+        {Object.values(effectivePlans).map((p) => (
           <div key={p.id} className={`rounded-2xl border bg-white p-4 ${p.id === sub.plan ? "border-[#E8552A]" : "border-neutral-200"}`}>
             <div className="flex items-center justify-between">
               <h3 className="font-bold">{p.name}</h3>

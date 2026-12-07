@@ -4,11 +4,30 @@ import {
   DEMO_RESTAURANTS, DEMO_CATEGORIES, DEMO_PRODUCTS, DEMO_TABLES,
   DEMO_ORDERS, DEMO_SUBSCRIPTION, DEMO_STAFF,
 } from "./seed";
+import { PLANS } from "./plans";
 import type {
   Restaurant, Category, Product, Order, OrderItem, Subscription, StaffUser,
   AnalyticsEvent, OrderStatus, Brand, I18nText, Table,
-  TableSession, TableParticipant, TableItem,
+  TableSession, TableParticipant, TableItem, PlanId, PlanDef,
 } from "./types";
+
+/** Returns plan definitions merged with any overrides saved in platform_config. */
+export async function getEffectivePlans(): Promise<Record<PlanId, PlanDef>> {
+  const plans = { ...PLANS };
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const { data } = await admin.from("platform_config").select("value").eq("key", "plans").maybeSingle();
+      if (data?.value) {
+        const overrides = data.value as Partial<Record<PlanId, PlanDef>>;
+        for (const id of Object.keys(overrides) as PlanId[]) {
+          if (plans[id]) plans[id] = { ...plans[id], ...overrides[id] };
+        }
+      }
+    }
+  }
+  return plans;
+}
 
 // ---------------------------------------------------------------------------
 // In-memory mutable store for DEMO mode (and a dev cache). Survives HMR via
