@@ -246,6 +246,29 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
     return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
   }
 
+  const [editingDate, setEditingDate] = useState<string | null>(null);
+  const [dateInput, setDateInput] = useState("");
+
+  function openDateEditor(row: RestaurantRow) {
+    const current = row.sub.nextBilling ?? row.sub.trialEnd ?? new Date().toISOString().slice(0, 10);
+    setDateInput(current.slice(0, 10));
+    setEditingDate(row.restaurant.id);
+  }
+
+  async function saveDateSub(restaurantId: string) {
+    if (!dateInput) return;
+    setLoading(restaurantId + "-date");
+    const res = await fetch("/api/super-admin/subscriptions", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId, nextBilling: dateInput, status: "active" }),
+    });
+    setLoading(null);
+    if (!res.ok) { alert("Error al guardar fecha"); return; }
+    setLocalRows((prev) => prev.map((r) => r.restaurant.id === restaurantId
+      ? { ...r, sub: { ...r.sub, nextBilling: dateInput, status: "active" as SubscriptionStatus } } : r));
+    setEditingDate(null);
+  }
+
   async function extendSub(row: RestaurantRow, days: number) {
     const restaurantId = row.restaurant.id;
     setLoading(restaurantId + "-extend");
@@ -420,7 +443,24 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
                           </select>
                         </td>
                         <td className="p-3 text-xs text-neutral-500 capitalize">{row.sub.period === "annual" ? "Anual" : "Mensual"}</td>
-                        <td className="p-3 text-xs text-neutral-600">{expiry}</td>
+                        <td className="p-3 text-xs text-neutral-600">
+                          {editingDate === row.restaurant.id ? (
+                            <div className="flex items-center gap-1">
+                              <input type="date" value={dateInput} onChange={(e) => setDateInput(e.target.value)}
+                                className="rounded border border-neutral-300 px-1.5 py-0.5 text-xs" />
+                              <button onClick={() => saveDateSub(row.restaurant.id)} disabled={loading === row.restaurant.id + "-date"}
+                                className="rounded bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-emerald-700">
+                                {loading === row.restaurant.id + "-date" ? "…" : "✓"}
+                              </button>
+                              <button onClick={() => setEditingDate(null)} className="rounded bg-neutral-200 px-2 py-0.5 text-xs hover:bg-neutral-300">✕</button>
+                            </div>
+                          ) : (
+                            <button onClick={() => openDateEditor(row)} title="Clic para editar fecha"
+                              className="text-left hover:text-[#E8552A] hover:underline transition-colors">
+                              {expiry}
+                            </button>
+                          )}
+                        </td>
                         <td className="p-3">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${color}`}>{label}</span>
                         </td>
@@ -579,12 +619,27 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
                         <td className="p-3">{PLAN_LIST.find((p) => p.id === row.sub.plan)?.name}</td>
                         <td className="p-3 text-xs text-neutral-500">{row.sub.trialStart ? new Date(row.sub.trialStart).toLocaleDateString("es-MX") : "—"}</td>
                         <td className="p-3 text-xs text-neutral-600">
-                          {row.sub.nextBilling ? new Date(row.sub.nextBilling).toLocaleDateString("es-MX") :
-                            row.sub.trialEnd ? new Date(row.sub.trialEnd).toLocaleDateString("es-MX") : "—"}
-                          {days !== null && (
-                            <span className={`ml-1 text-[10px] font-semibold ${days < 0 ? "text-red-500" : days <= 3 ? "text-amber-600" : "text-neutral-400"}`}>
-                              {days < 0 ? `(${-days}d vencida)` : `(${days}d)`}
-                            </span>
+                          {editingDate === row.restaurant.id ? (
+                            <div className="flex items-center gap-1">
+                              <input type="date" value={dateInput} onChange={(e) => setDateInput(e.target.value)}
+                                className="rounded border border-neutral-300 px-1.5 py-0.5 text-xs" />
+                              <button onClick={() => saveDateSub(row.restaurant.id)} disabled={loading === row.restaurant.id + "-date"}
+                                className="rounded bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-emerald-700">
+                                {loading === row.restaurant.id + "-date" ? "…" : "✓"}
+                              </button>
+                              <button onClick={() => setEditingDate(null)} className="rounded bg-neutral-200 px-2 py-0.5 text-xs hover:bg-neutral-300">✕</button>
+                            </div>
+                          ) : (
+                            <button onClick={() => openDateEditor(row)} title="Clic para editar fecha"
+                              className="text-left hover:text-[#E8552A] hover:underline transition-colors">
+                              {row.sub.nextBilling ? new Date(row.sub.nextBilling).toLocaleDateString("es-MX") :
+                                row.sub.trialEnd ? new Date(row.sub.trialEnd).toLocaleDateString("es-MX") : "—"}
+                              {days !== null && (
+                                <span className={`ml-1 text-[10px] font-semibold ${days < 0 ? "text-red-500" : days <= 3 ? "text-amber-600" : "text-neutral-400"}`}>
+                                  {days < 0 ? `(${-days}d vencida)` : `(${days}d)`}
+                                </span>
+                              )}
+                            </button>
                           )}
                         </td>
                         <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${color}`}>{label}</span></td>
