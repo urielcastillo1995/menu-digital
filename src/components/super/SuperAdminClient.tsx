@@ -205,11 +205,15 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
   async function extendSub(row: RestaurantRow, days: number) {
     const restaurantId = row.restaurant.id;
     setLoading(restaurantId + "-extend");
-    await fetch("/api/super-admin/subscriptions", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, extendDays: days }) });
-    // optimistic update
-    const newDate = new Date();
-    newDate.setDate(newDate.getDate() + days);
-    setLocalRows((prev) => prev.map((r) => r.restaurant.id === restaurantId ? { ...r, sub: { ...r.sub, nextBilling: newDate.toISOString(), status: "active" as SubscriptionStatus } } : r));
+    const res = await fetch("/api/super-admin/subscriptions", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, extendDays: days }) });
+    const json = await res.json() as { ok: boolean; newNextBilling?: string };
+    // Use date returned by API (which accounts for existing nextBilling)
+    const newNextBilling = json.newNextBilling ?? (() => {
+      const d = new Date(Math.max(Date.now(), new Date(row.sub.nextBilling ?? 0).getTime()));
+      d.setDate(d.getDate() + days);
+      return d.toISOString();
+    })();
+    setLocalRows((prev) => prev.map((r) => r.restaurant.id === restaurantId ? { ...r, sub: { ...r.sub, nextBilling: newNextBilling, status: "active" as SubscriptionStatus } } : r));
     setLoading(null);
   }
 

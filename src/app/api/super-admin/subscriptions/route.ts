@@ -17,16 +17,21 @@ export async function PATCH(req: NextRequest) {
       status?: SubscriptionStatus; nextBilling?: string; extendDays?: number;
     };
 
-  if (extendDays && flags.supabase) {
-    const admin = getSupabaseAdmin();
-    if (admin) {
-      const { data } = await admin.from("subscriptions").select("next_billing").eq("restaurant_id", restaurantId).maybeSingle();
-      const base = data?.next_billing ? new Date(data.next_billing) : new Date();
-      if (base < new Date()) base.setTime(new Date().getTime());
-      base.setDate(base.getDate() + extendDays);
-      await updateSubscription(restaurantId, { nextBilling: base.toISOString(), status: "active" });
-      return NextResponse.json({ ok: true });
+  if (extendDays) {
+    let base = new Date();
+    if (flags.supabase) {
+      const admin = getSupabaseAdmin();
+      if (admin) {
+        const { data } = await admin.from("subscriptions").select("next_billing").eq("restaurant_id", restaurantId).maybeSingle();
+        if (data?.next_billing) {
+          const existing = new Date(data.next_billing);
+          if (existing > base) base = existing;
+        }
+      }
     }
+    base.setDate(base.getDate() + extendDays);
+    await updateSubscription(restaurantId, { nextBilling: base.toISOString(), status: "active" });
+    return NextResponse.json({ ok: true, newNextBilling: base.toISOString() });
   }
 
   await updateSubscription(restaurantId, {
