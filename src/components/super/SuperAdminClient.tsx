@@ -111,8 +111,7 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
     window.location.reload();
   }
 
-  async function deleteRestaurant(id: string, name: string) {
-    if (deleteConfirm !== id) { setDeleteConfirm(id); return; }
+  async function deleteRestaurant(id: string) {
     setDeleteConfirm(null);
     setLoading(id + "-delete");
     const res = await fetch("/api/super-admin/restaurants", {
@@ -123,7 +122,7 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
       setLocalRows((prev) => prev.filter((r) => r.restaurant.id !== id));
     } else {
       const j = await res.json() as { error?: string };
-      alert(`Error al eliminar ${name}: ${j.error}`);
+      alert(`Error al eliminar: ${j.error}`);
     }
     setLoading(null);
   }
@@ -428,11 +427,11 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
                               {loading === row.restaurant.id + "-extend" ? "…" : "+30 días"}
                             </button>
                             <button
-                              onClick={() => deleteRestaurant(row.restaurant.id, row.restaurant.name)}
+                              onClick={() => setDeleteConfirm(row.restaurant.id)}
                               disabled={loading === row.restaurant.id + "-delete"}
-                              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${deleteConfirm === row.restaurant.id ? "bg-red-600 text-white animate-pulse" : "bg-neutral-100 text-neutral-500 hover:bg-red-50 hover:text-red-600"}`}
+                              className="rounded-lg bg-neutral-100 px-2 py-1 text-xs font-semibold text-neutral-500 hover:bg-red-50 hover:text-red-600 transition"
                             >
-                              {loading === row.restaurant.id + "-delete" ? "…" : deleteConfirm === row.restaurant.id ? "¿Confirmar?" : "🗑 Eliminar"}
+                              {loading === row.restaurant.id + "-delete" ? "…" : "🗑 Eliminar"}
                             </button>
                           </div>
                         </td>
@@ -445,6 +444,36 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
                 </tbody>
               </table>
             </div>
+
+            {/* ── Delete confirmation modal ── */}
+            {deleteConfirm && (() => {
+              const target = localRows.find((r) => r.restaurant.id === deleteConfirm);
+              return (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                  <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl text-center">
+                    <div className="text-4xl mb-3">⚠️</div>
+                    <h2 className="text-lg font-black mb-1">¿Eliminar restaurante?</h2>
+                    <p className="text-sm text-neutral-500 mb-5">
+                      Se eliminará permanentemente <b>{target?.restaurant.name}</b> junto con todo su menú, órdenes y usuarios. Esta acción no se puede deshacer.
+                    </p>
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => deleteRestaurant(deleteConfirm)}
+                        className="flex-1 rounded-xl bg-red-600 py-2 text-sm font-bold text-white hover:bg-red-700 transition"
+                      >
+                        Sí, eliminar
+                      </button>
+                      <button
+                        onClick={() => setDeleteConfirm(null)}
+                        className="flex-1 rounded-xl border border-neutral-200 py-2 text-sm text-neutral-600 hover:bg-neutral-50 transition"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* ── New restaurant modal ── */}
             {showNewModal && (
