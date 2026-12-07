@@ -141,30 +141,27 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
     setLoading(null);
   }
 
-  async function sendWhatsAppReminder(row: RestaurantRow) {
+  function waLink(row: RestaurantRow): string | null {
     const phone = row.restaurant.phone;
-    if (!phone) { alert("Este restaurante no tiene teléfono registrado."); return; }
+    if (!phone) return null;
+    let digits = phone.replace(/\D/g, "");
+    if (digits.length === 10) digits = "52" + digits;
     const days = daysToExpiry(row.sub);
     const expiryDate = row.sub.nextBilling
       ? new Date(row.sub.nextBilling).toLocaleDateString("es-MX")
       : "próximamente";
-    setLoading(row.restaurant.id + "-wa");
-    const res = await fetch("/api/super-admin/notify-whatsapp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        restaurantId: row.restaurant.id,
-        phone,
-        ownerName: row.ownerName ?? "Propietario",
-        restaurantName: row.restaurant.name,
-        daysLeft: days ?? 0,
-        expiryDate,
-      }),
-    });
-    setLoading(null);
-    const data = await res.json() as { ok?: boolean; error?: string };
-    if (data.ok) alert("✅ WhatsApp enviado correctamente");
-    else alert("❌ Error: " + (data.error ?? "No se pudo enviar"));
+    const name = row.ownerName ?? "Propietario";
+    const rest = row.restaurant.name;
+    const appUrl = "https://menudigital-teal-psi.vercel.app/admin";
+    let msg: string;
+    if (days !== null && days <= 0) {
+      msg = `⚠️ Hola ${name}, tu suscripción de *${rest}* ya venció. Tienes 5 días de tolerancia para renovar antes de que tu cuenta sea suspendida.\n\nRenueva en: ${appUrl}\n\n— Equipo Salur`;
+    } else if (days === 1) {
+      msg = `⚠️ Hola ${name}, tu suscripción de *${rest}* vence *mañana* (${expiryDate}).\n\nRenueva en: ${appUrl}\n\n— Equipo Salur`;
+    } else {
+      msg = `🔔 Hola ${name}, tu suscripción de *${rest}* vence en *${days} días* (${expiryDate}).\n\nPara mantener tu menú activo, renueva tu plan:\n${appUrl}\n\n— Equipo Salur`;
+    }
+    return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
   }
 
   async function extendSub(row: RestaurantRow, days: number) {
@@ -405,14 +402,19 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
                               className="rounded-lg bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
                               +1 año
                             </button>
-                            <button
-                              onClick={() => sendWhatsAppReminder(row)}
-                              disabled={loading === row.restaurant.id + "-wa"}
-                              title={row.restaurant.phone ? `WhatsApp a ${row.restaurant.phone}` : "Sin teléfono registrado"}
-                              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${row.restaurant.phone ? "bg-green-50 text-green-700 hover:bg-green-100" : "bg-neutral-100 text-neutral-400 cursor-not-allowed"}`}
-                            >
-                              {loading === row.restaurant.id + "-wa" ? "…" : "📲 WA"}
-                            </button>
+                            {(() => {
+                              const link = waLink(row);
+                              return link
+                                ? <a href={link} target="_blank" rel="noopener noreferrer"
+                                    title={`WhatsApp a ${row.restaurant.phone}`}
+                                    className="rounded-lg bg-green-50 px-2 py-1 text-xs font-semibold text-green-700 hover:bg-green-100 transition">
+                                    📲 WA
+                                  </a>
+                                : <span title="Sin teléfono registrado"
+                                    className="rounded-lg bg-neutral-100 px-2 py-1 text-xs font-semibold text-neutral-400 cursor-not-allowed">
+                                    📲 WA
+                                  </span>;
+                            })()}
                             {!row.restaurant.active && (
                               <button onClick={() => toggleSuspend(row)} disabled={loading === row.restaurant.id}
                                 className="rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
