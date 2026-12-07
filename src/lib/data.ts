@@ -585,19 +585,16 @@ export async function updateSubscription(
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
     if (!admin) return { error: "No Supabase admin client (missing service key)" };
-    const row: Record<string, unknown> = {};
+    const row: Record<string, unknown> = { restaurant_id: restaurantId };
     if (patch.plan !== undefined) row.plan = patch.plan;
     if (patch.period !== undefined) row.period = patch.period;
     if (patch.status !== undefined) row.status = patch.status;
     if (patch.nextBilling !== undefined) row.next_billing = patch.nextBilling;
-    const { error: subErr, count } = await admin.from("subscriptions").update(row).eq("restaurant_id", restaurantId).select("restaurant_id");
+    // upsert: creates the row if it doesn't exist (DB defaults fill plan/period)
+    const { error: subErr } = await admin.from("subscriptions").upsert(row, { onConflict: "restaurant_id" });
     if (subErr) {
       console.error("[updateSubscription] error:", subErr.message, { restaurantId, row });
       return { error: subErr.message };
-    }
-    if (!count || count === 0) {
-      console.warn("[updateSubscription] 0 rows updated — no subscription row for", restaurantId);
-      return { error: `No subscription row found for restaurantId=${restaurantId}` };
     }
     if (patch.plan !== undefined) {
       await admin.from("restaurants").update({ plan: patch.plan }).eq("id", restaurantId);
