@@ -208,18 +208,26 @@ export async function createStaff(
 
 /** Update the permissions (and derived role) of an existing staff member. */
 export async function updateStaffPermissions(
-  id: string, permissions: string[], role: StaffUser["role"]
+  id: string, permissions: string[], role: StaffUser["role"], restaurantId?: string
 ): Promise<void> {
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) await admin.from("staff").update({ permissions, role }).eq("id", id);
+    if (admin) {
+      let q = admin.from("staff").update({ permissions, role }).eq("id", id);
+      if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+      await q;
+    }
   }
 }
 
-export async function deleteStaff(id: string): Promise<void> {
+export async function deleteStaff(id: string, restaurantId?: string): Promise<void> {
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) await admin.from("staff").delete().eq("id", id);
+    if (admin) {
+      let q = admin.from("staff").delete().eq("id", id);
+      if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+      await q;
+    }
   }
 }
 
@@ -729,12 +737,16 @@ export async function updatePaymentStatus(id: string, paymentStatus: Order["paym
   }
 }
 
-export async function toggleProductAvailable(id: string, available: boolean): Promise<void> {
+export async function toggleProductAvailable(id: string, available: boolean, restaurantId?: string): Promise<void> {
   const p = store().products.find((x) => x.id === id);
   if (p) p.available = available;
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) await admin.from("products").update({ available }).eq("id", id);
+    if (admin) {
+      let q = admin.from("products").update({ available }).eq("id", id);
+      if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+      await q;
+    }
   }
 }
 
@@ -777,7 +789,7 @@ export async function createCategory(restaurantId: string, name: I18nText): Prom
   return cat;
 }
 
-export async function updateCategory(id: string, patch: Partial<Pick<Category, "name" | "order" | "visible" | "schedule">>): Promise<void> {
+export async function updateCategory(id: string, patch: Partial<Pick<Category, "name" | "order" | "visible" | "schedule">>, restaurantId?: string): Promise<void> {
   const c = store().categories.find((x) => x.id === id);
   if (c) {
     if (patch.name !== undefined) c.name = patch.name;
@@ -793,41 +805,55 @@ export async function updateCategory(id: string, patch: Partial<Pick<Category, "
       if (patch.order !== undefined) row.sort_order = patch.order;
       if (patch.visible !== undefined) row.visible = patch.visible;
       if (patch.schedule !== undefined) row.schedule = patch.schedule;
-      await admin.from("categories").update(row).eq("id", id);
+      let q = admin.from("categories").update(row).eq("id", id);
+      if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+      await q;
     }
   }
 }
 
 /** Persist a new ordering (array of ids in display order). */
-export async function reorderCategories(ids: string[]): Promise<void> {
+export async function reorderCategories(ids: string[], restaurantId?: string): Promise<void> {
   ids.forEach((id, i) => {
     const c = store().categories.find((x) => x.id === id);
     if (c) c.order = i + 1;
   });
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) await Promise.all(ids.map((id, i) => admin.from("categories").update({ sort_order: i + 1 }).eq("id", id)));
+    if (admin) await Promise.all(ids.map((id, i) => {
+      let q = admin.from("categories").update({ sort_order: i + 1 }).eq("id", id);
+      if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+      return q;
+    }));
   }
 }
 
-export async function reorderProducts(ids: string[]): Promise<void> {
+export async function reorderProducts(ids: string[], restaurantId?: string): Promise<void> {
   ids.forEach((id, i) => {
     const p = store().products.find((x) => x.id === id);
     if (p) p.order = i + 1;
   });
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) await Promise.all(ids.map((id, i) => admin.from("products").update({ sort_order: i + 1 }).eq("id", id)));
+    if (admin) await Promise.all(ids.map((id, i) => {
+      let q = admin.from("products").update({ sort_order: i + 1 }).eq("id", id);
+      if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+      return q;
+    }));
   }
 }
 
-export async function deleteCategory(id: string): Promise<void> {
+export async function deleteCategory(id: string, restaurantId?: string): Promise<void> {
   const s = store();
   s.categories = s.categories.filter((c) => c.id !== id);
   s.products = s.products.filter((p) => p.categoryId !== id);
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) await admin.from("categories").delete().eq("id", id);
+    if (admin) {
+      let q = admin.from("categories").delete().eq("id", id);
+      if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+      await q;
+    }
   }
 }
 
@@ -860,7 +886,7 @@ export async function createProduct(
   return product;
 }
 
-export async function updateProduct(id: string, patch: Partial<Product>): Promise<void> {
+export async function updateProduct(id: string, patch: Partial<Product>, restaurantId?: string): Promise<void> {
   const p = store().products.find((x) => x.id === id);
   if (p) Object.assign(p, patch);
   if (flags.supabase) {
@@ -883,17 +909,25 @@ export async function updateProduct(id: string, patch: Partial<Product>): Promis
       if (patch.upsells !== undefined) row.upsells = patch.upsells;
       if (patch.suggestAtCheckout !== undefined) row.suggest_at_checkout = patch.suggestAtCheckout;
       if (patch.order !== undefined) row.sort_order = patch.order;
-      if (Object.keys(row).length) await admin.from("products").update(row).eq("id", id);
+      if (Object.keys(row).length) {
+        let q = admin.from("products").update(row).eq("id", id);
+        if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+        await q;
+      }
     }
   }
 }
 
-export async function deleteProduct(id: string): Promise<void> {
+export async function deleteProduct(id: string, restaurantId?: string): Promise<void> {
   const s = store();
   s.products = s.products.filter((p) => p.id !== id);
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) await admin.from("products").delete().eq("id", id);
+    if (admin) {
+      let q = admin.from("products").delete().eq("id", id);
+      if (restaurantId) q = q.eq("restaurant_id", restaurantId);
+      await q;
+    }
   }
 }
 

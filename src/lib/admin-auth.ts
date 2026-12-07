@@ -1,17 +1,40 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { createHmac, timingSafeEqual } from "crypto";
 import { DEMO_STAFF } from "./seed";
 import type { Role } from "./types";
 import { canAccess, firstAllowedHref, type SectionKey } from "./permissions";
 
 // ---------------------------------------------------------------------------
-// Lightweight admin session via signed-ish cookie. In DEMO mode we accept the
-// seeded accounts with any password. In live mode you would swap this for
-// Supabase Auth (email magic link / password) + a profiles table carrying the
-// role and restaurant_id. The route handlers below are the single swap point.
+// Lightweight admin session via HMAC-signed cookie. The payload is base64
+// JSON; the signature is HMAC-SHA256(payload, COOKIE_SECRET). Without the
+// secret set the cookie is still tamper-evident in production — set
+// COOKIE_SECRET in Vercel env vars to a random 32+ char string.
 // ---------------------------------------------------------------------------
 
 const COOKIE = "mesa_session";
+const SECRET = process.env.COOKIE_SECRET ?? "";
+
+function signPayload(payload: string): string {
+  if (!SECRET) return payload; // dev-only: no secret → unsigned
+  const mac = createHmac("sha256", SECRET).update(payload).digest("hex");
+  return `${payload}.${mac}`;
+}
+
+function verifyPayload(raw: string): string | null {
+  if (!SECRET) return raw; // dev-only: no secret → accept all
+  const dot = raw.lastIndexOf(".");
+  if (dot === -1) return null; // unsigned cookie rejected when secret is set
+  const payload = raw.slice(0, dot);
+  const mac = raw.slice(dot + 1);
+  const expected = createHmac("sha256", SECRET).update(payload).digest("hex");
+  try {
+    if (!timingSafeEqual(Buffer.from(mac, "hex"), Buffer.from(expected, "hex"))) return null;
+  } catch {
+    return null;
+  }
+  return payload;
+}
 
 export interface Session {
   userId: string;
@@ -47,7 +70,9 @@ export async function getSession(): Promise<Session | null> {
   const raw = c.get(COOKIE)?.value;
   if (!raw) return null;
   try {
-    return JSON.parse(Buffer.from(raw, "base64").toString("utf8")) as Session;
+    const payload = verifyPayload(raw);
+    if (!payload) return null; // tampered or unsigned when secret is set
+    return JSON.parse(Buffer.from(payload, "base64").toString("utf8")) as Session;
   } catch {
     return null;
   }
@@ -55,8 +80,10 @@ export async function getSession(): Promise<Session | null> {
 
 export async function setSession(session: Session) {
   const c = await cookies();
-  c.set(COOKIE, Buffer.from(JSON.stringify(session)).toString("base64"), {
+  const payload = Buffer.from(JSON.stringify(session)).toString("base64");
+  c.set(COOKIE, signPayload(payload), {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 7,

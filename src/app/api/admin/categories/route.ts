@@ -25,7 +25,8 @@ export async function PATCH(req: NextRequest) {
     id: string; name?: I18nText; order?: number; visible?: boolean;
     schedule?: { start: string; end: string } | null;
   };
-  await updateCategory(id, { name, order, visible, schedule });
+  const restaurantId = (await resolveRestaurantId(session)) ?? session.restaurantId!;
+  await updateCategory(id, { name, order, visible, schedule }, restaurantId);
   return NextResponse.json({ ok: true });
 }
 
@@ -33,6 +34,7 @@ export async function DELETE(req: NextRequest) {
   const session = await guard();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = (await req.json()) as { id: string };
-  await deleteCategory(id);
+  const restaurantId = (await resolveRestaurantId(session)) ?? session.restaurantId!;
+  await deleteCategory(id, restaurantId);
   return NextResponse.json({ ok: true });
 }

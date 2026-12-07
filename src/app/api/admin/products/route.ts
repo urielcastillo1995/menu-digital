@@ -42,11 +42,12 @@ export async function PATCH(req: NextRequest) {
   const session = await guard();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = (await req.json()) as { id: string } & Partial<Product>;
+  const restaurantId = (await resolveRestaurantId(session)) ?? session.restaurantId!;
   if (typeof body.available === "boolean" && Object.keys(body).length === 2) {
-    await toggleProductAvailable(body.id, body.available);
+    await toggleProductAvailable(body.id, body.available, restaurantId);
   } else {
     const { id, ...patch } = body;
-    await updateProduct(id, patch);
+    await updateProduct(id, patch, restaurantId);
   }
   return NextResponse.json({ ok: true });
 }
@@ -56,6 +57,7 @@ export async function DELETE(req: NextRequest) {
   const session = await guard();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = (await req.json()) as { id: string };
-  await deleteProduct(id);
+  const restaurantId = (await resolveRestaurantId(session)) ?? session.restaurantId!;
+  await deleteProduct(id, restaurantId);
   return NextResponse.json({ ok: true });
 }

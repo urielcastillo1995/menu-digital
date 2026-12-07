@@ -47,7 +47,8 @@ export async function PATCH(req: NextRequest) {
   if (!id) return NextResponse.json({ error: "missing_fields" }, { status: 400 });
   const perms = cleanPermissions(permissions);
   if (perms.length === 0) return NextResponse.json({ error: "no_permissions" }, { status: 400 });
-  await updateStaffPermissions(id, perms, roleFor(perms));
+  const restaurantId = (await resolveRestaurantId(session)) ?? session.restaurantId!;
+  await updateStaffPermissions(id, perms, roleFor(perms), restaurantId);
   return NextResponse.json({ ok: true, permissions: perms, role: roleFor(perms) });
 }
 
@@ -55,6 +56,7 @@ export async function DELETE(req: NextRequest) {
   const session = await guard();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = (await req.json()) as { id: string };
-  await deleteStaff(id);
+  const restaurantId = (await resolveRestaurantId(session)) ?? session.restaurantId!;
+  await deleteStaff(id, restaurantId);
   return NextResponse.json({ ok: true });
 }
