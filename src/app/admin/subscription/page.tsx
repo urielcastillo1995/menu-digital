@@ -84,14 +84,17 @@ export default async function SubscriptionPage({
             <p className="text-xs text-neutral-400">Plan actual</p>
             <p className="text-2xl font-black">{plan.name}</p>
           </div>
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${sub.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
-            {sub.status}
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${sub.status === "active" ? "bg-emerald-50 text-emerald-700" : sub.status === "trialing" ? "bg-blue-50 text-blue-700" : "bg-amber-50 text-amber-700"}`}>
+            {{ active: "Activa", trialing: "Trial", past_due: "Vencida", canceled: "Cancelada", limited: "Limitada" }[sub.status] ?? sub.status}
           </span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
           <div><p className="text-xs text-neutral-400">Periodicidad</p><p>{sub.period === "monthly" ? "Mensual" : "Anual"}</p></div>
           <div><p className="text-xs text-neutral-400">Precio</p><p>{formatMoney(sub.period === "monthly" ? plan.priceMonthly : plan.priceAnnual, "MXN")}</p></div>
-          <div><p className="text-xs text-neutral-400">Próximo cobro</p><p>{sub.nextBilling ?? "—"}</p></div>
+          <div>
+            <p className="text-xs text-neutral-400">{sub.status === "trialing" ? "Trial hasta" : "Próximo cobro"}</p>
+            <p>{sub.nextBilling ?? sub.trialEnd ?? "—"}</p>
+          </div>
         </div>
       </div>
 

@@ -80,7 +80,7 @@ export default async function SuperAdminPage() {
   const mrr = rows.reduce((acc, row) => {
     if (!row.restaurant.active) return acc;
     if (row.sub.status === "trialing") return acc;
-    const plan = PLANS[row.sub.plan];
+    const plan = initialPlans[row.sub.plan];
     if (row.sub.period === "annual") return acc + plan.priceAnnual / 12;
     return acc + plan.priceMonthly;
   }, 0);
