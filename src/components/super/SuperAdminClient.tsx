@@ -19,6 +19,7 @@ interface Props {
   rows: RestaurantRow[];
   mrr: number;
   arr: number;
+  initialPlans?: Record<PlanId, PlanDef>;
 }
 
 // ─── Status helpers ───────────────────────────────────────────────────────────
@@ -81,7 +82,7 @@ const TABS = ["Dashboard", "Restaurantes", "Suscripciones", "Planes"] as const;
 type Tab = typeof TABS[number];
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export default function SuperAdminClient({ rows, mrr, arr }: Props) {
+export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props) {
   const [tab, setTab] = useState<Tab>("Dashboard");
   const [search, setSearch] = useState("");
   const [filterPlan, setFilterPlan] = useState<PlanId | "all">("all");
@@ -129,7 +130,7 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
 
   // ── Plans editor state ────────────────────────────────────────────────────
   const [editingPlan, setEditingPlan] = useState<PlanId | null>(null);
-  const [planDraft, setPlanDraft] = useState<Record<PlanId, PlanDef>>({ ...PLANS });
+  const [planDraft, setPlanDraft] = useState<Record<PlanId, PlanDef>>(initialPlans ?? { ...PLANS });
   const [planSaving, setPlanSaving] = useState(false);
   const [planSaved, setPlanSaved] = useState(false);
 
@@ -155,12 +156,17 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
   }
   async function savePlan(id: PlanId) {
     setPlanSaving(true);
-    await fetch("/api/super-admin/plans", {
+    const res = await fetch("/api/super-admin/plans", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ [id]: planDraft[id] }),
     });
     setPlanSaving(false);
+    if (!res.ok) {
+      const j = await res.json() as { error?: string };
+      alert(`Error al guardar plan: ${j.error ?? res.status}`);
+      return;
+    }
     setPlanSaved(true);
     setEditingPlan(null);
   }

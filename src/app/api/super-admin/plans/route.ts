@@ -33,7 +33,7 @@ export async function GET() {
   return NextResponse.json(plans);
 }
 
-// PATCH — save plan overrides to platform_config
+// PATCH — merge plan overrides into platform_config (preserves other plans)
 export async function PATCH(req: NextRequest) {
   if (!await auth()) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
@@ -43,11 +43,17 @@ export async function PATCH(req: NextRequest) {
     const admin = getSupabaseAdmin();
     if (!admin) return NextResponse.json({ error: "no db" }, { status: 500 });
 
-    await admin.from("platform_config").upsert({
+    // Read existing overrides first so we don't wipe other plans
+    const { data } = await admin.from("platform_config").select("value").eq("key", "plans").maybeSingle();
+    const existing = (data?.value ?? {}) as Partial<typeof PLANS>;
+    const merged = { ...existing, ...body };
+
+    const { error } = await admin.from("platform_config").upsert({
       key: "plans",
-      value: body,
+      value: merged,
       updated_at: new Date().toISOString(),
     });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });

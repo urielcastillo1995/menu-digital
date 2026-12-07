@@ -5,7 +5,7 @@ import { flags } from "@/lib/env";
 import { PLANS } from "@/lib/plans";
 import { DEMO_SUBSCRIPTION } from "@/lib/seed";
 import SuperAdminClient, { type RestaurantRow } from "@/components/super/SuperAdminClient";
-import type { Subscription } from "@/lib/types";
+import type { Subscription, PlanId, PlanDef } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,18 @@ export default async function SuperAdminPage() {
 
   // Bulk-fetch all subscriptions with admin client (bypasses RLS)
   const admin = flags.supabase ? getSupabaseAdmin() : null;
+
+  // Load plan overrides from platform_config
+  let initialPlans: Record<PlanId, PlanDef> = { ...PLANS };
+  if (admin) {
+    const { data: cfg } = await admin.from("platform_config").select("value").eq("key", "plans").maybeSingle();
+    if (cfg?.value) {
+      const overrides = cfg.value as Partial<Record<PlanId, PlanDef>>;
+      for (const id of Object.keys(overrides) as PlanId[]) {
+        if (initialPlans[id]) initialPlans[id] = { ...initialPlans[id], ...overrides[id] };
+      }
+    }
+  }
   const subsMap = new Map<string, Subscription>();
   if (admin) {
     const { data: allSubs } = await admin.from("subscriptions").select("*");
@@ -73,5 +85,5 @@ export default async function SuperAdminPage() {
     return acc + plan.priceMonthly;
   }, 0);
 
-  return <SuperAdminClient rows={rows} mrr={Math.round(mrr)} arr={Math.round(mrr * 12)} />;
+  return <SuperAdminClient rows={rows} mrr={Math.round(mrr)} arr={Math.round(mrr * 12)} initialPlans={initialPlans} />;
 }
