@@ -89,6 +89,45 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
   const [loading, setLoading] = useState<string | null>(null);
   const [localRows, setLocalRows] = useState(rows);
 
+  // ── New restaurant modal state ────────────────────────────────────────────
+  const [showNewModal, setShowNewModal] = useState(false);
+  const [newForm, setNewForm] = useState({ name: "", slug: "", plan: "basico" as PlanId, ownerName: "", ownerEmail: "", ownerPassword: "" });
+  const [newSaving, setNewSaving] = useState(false);
+  const [newError, setNewError] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null); // restaurantId
+
+  async function createRestaurant() {
+    setNewSaving(true); setNewError("");
+    const res = await fetch("/api/super-admin/restaurants", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newForm),
+    });
+    const json = await res.json() as { ok?: boolean; error?: string; restaurantId?: string };
+    if (!res.ok || !json.ok) { setNewError(json.error ?? "Error desconocido"); setNewSaving(false); return; }
+    setShowNewModal(false);
+    setNewForm({ name: "", slug: "", plan: "basico", ownerName: "", ownerEmail: "", ownerPassword: "" });
+    setNewSaving(false);
+    // Reload page to show new restaurant
+    window.location.reload();
+  }
+
+  async function deleteRestaurant(id: string, name: string) {
+    if (deleteConfirm !== id) { setDeleteConfirm(id); return; }
+    setDeleteConfirm(null);
+    setLoading(id + "-delete");
+    const res = await fetch("/api/super-admin/restaurants", {
+      method: "DELETE", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (res.ok) {
+      setLocalRows((prev) => prev.filter((r) => r.restaurant.id !== id));
+    } else {
+      const j = await res.json() as { error?: string };
+      alert(`Error al eliminar ${name}: ${j.error}`);
+    }
+    setLoading(null);
+  }
+
   // ── Plans editor state ────────────────────────────────────────────────────
   const [editingPlan, setEditingPlan] = useState<PlanId | null>(null);
   const [planDraft, setPlanDraft] = useState<Record<PlanId, PlanDef>>({ ...PLANS });
@@ -309,6 +348,10 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h1 className="text-2xl font-black text-neutral-800">Restaurantes</h1>
               <div className="flex flex-wrap gap-2">
+                <button onClick={() => { setShowNewModal(true); setNewError(""); }}
+                  className="rounded-xl bg-[#E8552A] px-4 py-1.5 text-sm font-bold text-white hover:bg-[#d04420] transition">
+                  + Nuevo restaurante
+                </button>
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." className="rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none focus:border-[#E8552A] w-44" />
                 <select value={filterPlan} onChange={(e) => setFilterPlan(e.target.value as PlanId | "all")} className="rounded-xl border border-neutral-200 px-2 py-1.5 text-sm">
                   <option value="all">Todos los planes</option>
@@ -384,6 +427,13 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
                             >
                               {loading === row.restaurant.id + "-extend" ? "…" : "+30 días"}
                             </button>
+                            <button
+                              onClick={() => deleteRestaurant(row.restaurant.id, row.restaurant.name)}
+                              disabled={loading === row.restaurant.id + "-delete"}
+                              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${deleteConfirm === row.restaurant.id ? "bg-red-600 text-white animate-pulse" : "bg-neutral-100 text-neutral-500 hover:bg-red-50 hover:text-red-600"}`}
+                            >
+                              {loading === row.restaurant.id + "-delete" ? "…" : deleteConfirm === row.restaurant.id ? "¿Confirmar?" : "🗑 Eliminar"}
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -395,6 +445,61 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
                 </tbody>
               </table>
             </div>
+
+            {/* ── New restaurant modal ── */}
+            {showNewModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                  <h2 className="text-lg font-black mb-4">Nuevo restaurante</h2>
+                  <div className="space-y-3 text-sm">
+                    <label className="block">
+                      <span className="text-xs text-neutral-500 font-medium">Nombre del restaurante *</span>
+                      <input value={newForm.name} onChange={(e) => setNewForm((f) => ({ ...f, name: e.target.value, slug: f.slug || e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "") }))}
+                        className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 focus:border-[#E8552A] outline-none" placeholder="Mi Restaurante" />
+                    </label>
+                    <label className="block">
+                      <span className="text-xs text-neutral-500 font-medium">Slug (URL) *</span>
+                      <input value={newForm.slug} onChange={(e) => setNewForm((f) => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))}
+                        className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 focus:border-[#E8552A] outline-none font-mono text-xs" placeholder="mi-restaurante" />
+                    </label>
+                    <label className="block">
+                      <span className="text-xs text-neutral-500 font-medium">Plan</span>
+                      <select value={newForm.plan} onChange={(e) => setNewForm((f) => ({ ...f, plan: e.target.value as PlanId }))}
+                        className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 focus:border-[#E8552A] outline-none">
+                        {PLAN_LIST.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                    </label>
+                    <hr className="my-1" />
+                    <p className="text-xs text-neutral-400 font-semibold uppercase tracking-wide">Propietario / Admin</p>
+                    <label className="block">
+                      <span className="text-xs text-neutral-500 font-medium">Nombre</span>
+                      <input value={newForm.ownerName} onChange={(e) => setNewForm((f) => ({ ...f, ownerName: e.target.value }))}
+                        className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 focus:border-[#E8552A] outline-none" placeholder="Juan Pérez" />
+                    </label>
+                    <label className="block">
+                      <span className="text-xs text-neutral-500 font-medium">Email *</span>
+                      <input type="email" value={newForm.ownerEmail} onChange={(e) => setNewForm((f) => ({ ...f, ownerEmail: e.target.value }))}
+                        className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 focus:border-[#E8552A] outline-none" placeholder="juan@restaurante.com" />
+                    </label>
+                    <label className="block">
+                      <span className="text-xs text-neutral-500 font-medium">Contraseña *</span>
+                      <input type="text" value={newForm.ownerPassword} onChange={(e) => setNewForm((f) => ({ ...f, ownerPassword: e.target.value }))}
+                        className="mt-0.5 w-full rounded-xl border border-neutral-200 px-3 py-2 focus:border-[#E8552A] outline-none font-mono" placeholder="Contraseña inicial" />
+                    </label>
+                    {newError && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{newError}</p>}
+                  </div>
+                  <div className="flex gap-2 mt-5">
+                    <button onClick={createRestaurant} disabled={newSaving || !newForm.name || !newForm.slug || !newForm.ownerEmail || !newForm.ownerPassword}
+                      className="flex-1 rounded-xl bg-[#E8552A] py-2 text-sm font-bold text-white disabled:opacity-50">
+                      {newSaving ? "Creando…" : "✓ Crear restaurante"}
+                    </button>
+                    <button onClick={() => setShowNewModal(false)} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-500 hover:bg-neutral-50">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         )}
 
