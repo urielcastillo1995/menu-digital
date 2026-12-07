@@ -271,13 +271,21 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
           <span className="text-neutral-300">|</span>
           <span className="text-sm font-semibold text-neutral-600">Panel de Plataforma</span>
         </div>
-        <div className="flex gap-1">
-          {TABS.map((t) => (
-            <button key={t} onClick={() => setTab(t)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${tab === t ? "bg-[#E8552A] text-white" : "text-neutral-500 hover:bg-neutral-100"}`}>
-              {t}
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1">
+            {TABS.map((t) => (
+              <button key={t} onClick={() => setTab(t)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${tab === t ? "bg-[#E8552A] text-white" : "text-neutral-500 hover:bg-neutral-100"}`}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <span className="w-px h-5 bg-neutral-200 mx-1" />
+          <form action="/api/auth/logout" method="POST">
+            <button type="submit" className="rounded-lg px-3 py-1.5 text-sm font-medium text-neutral-500 hover:bg-neutral-100 transition">
+              Cerrar sesión
             </button>
-          ))}
+          </form>
         </div>
       </header>
 
