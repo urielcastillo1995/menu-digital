@@ -206,8 +206,14 @@ export default function SuperAdminClient({ rows, mrr, arr }: Props) {
     const restaurantId = row.restaurant.id;
     setLoading(restaurantId + "-extend");
     const res = await fetch("/api/super-admin/subscriptions", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId, extendDays: days }) });
-    const json = await res.json() as { ok: boolean; newNextBilling?: string };
-    // Use date returned by API (which accounts for existing nextBilling)
+    const text = await res.text();
+    let json: { ok: boolean; newNextBilling?: string; error?: string } = { ok: false };
+    try { json = JSON.parse(text); } catch { /* ignore */ }
+    if (!res.ok || !json.ok) {
+      alert(`Error al extender suscripción (${res.status}): ${json.error ?? text}`);
+      setLoading(null);
+      return;
+    }
     const newNextBilling = json.newNextBilling ?? (() => {
       const d = new Date(Math.max(Date.now(), new Date(row.sub.nextBilling ?? 0).getTime()));
       d.setDate(d.getDate() + days);
