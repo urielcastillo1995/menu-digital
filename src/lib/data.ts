@@ -576,7 +576,7 @@ export async function finalizeTableSession(id: string): Promise<TableSession | n
 export async function updateSubscription(
   restaurantId: string,
   patch: Partial<Subscription>
-): Promise<void> {
+): Promise<{ error?: string }> {
   // Keep the restaurant's plan in sync too (gates features across the app).
   if (patch.plan) {
     const r = store().restaurants.find((x) => x.id === restaurantId);
@@ -584,19 +584,26 @@ export async function updateSubscription(
   }
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) {
-      const row: Record<string, unknown> = {};
-      if (patch.plan !== undefined) row.plan = patch.plan;
-      if (patch.period !== undefined) row.period = patch.period;
-      if (patch.status !== undefined) row.status = patch.status;
-      if (patch.nextBilling !== undefined) row.next_billing = patch.nextBilling;
-      const { error: subErr } = await admin.from("subscriptions").update(row).eq("restaurant_id", restaurantId);
-      if (subErr) console.error("[updateSubscription] error:", subErr.message, { restaurantId, row });
-      if (patch.plan !== undefined) {
-        await admin.from("restaurants").update({ plan: patch.plan }).eq("id", restaurantId);
-      }
+    if (!admin) return { error: "No Supabase admin client (missing service key)" };
+    const row: Record<string, unknown> = {};
+    if (patch.plan !== undefined) row.plan = patch.plan;
+    if (patch.period !== undefined) row.period = patch.period;
+    if (patch.status !== undefined) row.status = patch.status;
+    if (patch.nextBilling !== undefined) row.next_billing = patch.nextBilling;
+    const { error: subErr, count } = await admin.from("subscriptions").update(row).eq("restaurant_id", restaurantId).select("restaurant_id");
+    if (subErr) {
+      console.error("[updateSubscription] error:", subErr.message, { restaurantId, row });
+      return { error: subErr.message };
+    }
+    if (!count || count === 0) {
+      console.warn("[updateSubscription] 0 rows updated — no subscription row for", restaurantId);
+      return { error: `No subscription row found for restaurantId=${restaurantId}` };
+    }
+    if (patch.plan !== undefined) {
+      await admin.from("restaurants").update({ plan: patch.plan }).eq("id", restaurantId);
     }
   }
+  return {};
 }
 
 // --- Orders -----------------------------------------------------------------

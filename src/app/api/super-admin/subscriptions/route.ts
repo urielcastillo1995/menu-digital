@@ -30,15 +30,17 @@ export async function PATCH(req: NextRequest) {
       }
     }
     base.setDate(base.getDate() + extendDays);
-    await updateSubscription(restaurantId, { nextBilling: base.toISOString(), status: "active" });
+    const { error } = await updateSubscription(restaurantId, { nextBilling: base.toISOString(), status: "active" });
+    if (error) return NextResponse.json({ error }, { status: 500 });
     return NextResponse.json({ ok: true, newNextBilling: base.toISOString() });
   }
 
-  await updateSubscription(restaurantId, {
+  const { error } = await updateSubscription(restaurantId, {
     ...(plan && { plan }),
     ...(period && { period }),
     ...(status && { status }),
     ...(nextBilling && { nextBilling }),
   });
+  if (error) return NextResponse.json({ error }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
