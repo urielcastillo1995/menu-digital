@@ -160,8 +160,9 @@ export async function getProducts(restaurantId: string): Promise<Product[]> {
 
 export async function getSubscription(restaurantId: string): Promise<Subscription> {
   if (flags.supabase) {
-    const sb = await getSupabaseServer();
-    const { data } = await sb!
+    const admin = getSupabaseAdmin();
+    const client = admin ?? await getSupabaseServer();
+    const { data } = await client!
       .from("subscriptions").select("*").eq("restaurant_id", restaurantId).maybeSingle();
     if (data) {
       return {
