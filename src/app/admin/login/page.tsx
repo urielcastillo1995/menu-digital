@@ -6,8 +6,8 @@ import Link from "next/link";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("test@test.com");
-  const [password, setPassword] = useState("123456");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -51,11 +51,6 @@ export default function LoginPage() {
             {loading ? "…" : "Entrar"}
           </button>
         </form>
-
-        <div className="mt-5 rounded-xl bg-neutral-50 p-3 text-xs text-neutral-500">
-          <p className="font-semibold text-neutral-600">Cuenta de prueba:</p>
-          <p>• test@test.com / 123456 — Administrador</p>
-        </div>
 
         <p className="mt-4 text-center text-sm text-neutral-500">
           ¿No tienes cuenta?{" "}
