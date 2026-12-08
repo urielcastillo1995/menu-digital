@@ -40,6 +40,34 @@ function toMinutes(hhmm: string): number {
   return (h || 0) * 60 + (m || 0);
 }
 
+/**
+ * Returns a human-readable string for when the venue next opens, e.g.:
+ * "Hoy a las 13:00", "Mañana a las 09:00", "El Viernes a las 13:00"
+ * Returns null if no opening found in the next 7 days.
+ */
+export function nextOpeningTime(
+  hours: WeeklyHours | undefined,
+  now = new Date(),
+  locale: Locale = "es"
+): string | null {
+  if (!hours) return null;
+  const jsDay = now.getDay(); // 0=Sun..6=Sat
+  const todayIdx = jsDay === 0 ? 6 : jsDay - 1; // 0=Mon..6=Sun
+  const mins = now.getHours() * 60 + now.getMinutes();
+
+  for (let offset = 0; offset < 7; offset++) {
+    const idx = (todayIdx + offset) % 7;
+    const day = hours[WEEKDAYS[idx]];
+    if (!day || day.closed) continue;
+    const openMin = toMinutes(day.open);
+    // On today (offset=0) only suggest opening if it's still upcoming
+    if (offset === 0 && mins >= openMin) continue;
+    const label = offset === 0 ? "Hoy" : offset === 1 ? "Mañana" : `El ${WEEKDAY_LABELS[WEEKDAYS[idx]][locale]}`;
+    return `${label} a las ${day.open}`;
+  }
+  return null;
+}
+
 /** Is the venue open right now? Handles overnight ranges (e.g. 18:00–02:00). */
 export function isOpenNow(hours: WeeklyHours | undefined, now = new Date()): boolean | null {
   if (!hours) return null;

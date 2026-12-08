@@ -11,6 +11,8 @@ import { useSettings } from "./useSettings";
 import { useTableSession } from "./table-session";
 import MpCardForm from "./MpCardForm";
 import StripeCardForm from "./StripeCardForm";
+import { isOpenNow, nextOpeningTime } from "@/lib/hours";
+import type { WeeklyHours } from "@/lib/types";
 
 interface Props {
   slug: string;
@@ -27,10 +29,23 @@ interface Props {
   mpPublicKey?: string;
   stripePublicKey?: string;
   table?: string;
+  hoursWeekly?: WeeklyHours;
 }
 
 export default function CartView(props: Props) {
-  const { slug, baseCurrency, tipPresets, deliveryFee, table } = props;
+  const { slug, baseCurrency, tipPresets, deliveryFee, table, hoursWeekly } = props;
+  const [openNow, setOpenNow] = useState<boolean | null>(null);
+  const [nextOpen, setNextOpen] = useState<string | null>(null);
+  useEffect(() => {
+    const update = () => {
+      const open = isOpenNow(hoursWeekly);
+      setOpenNow(open);
+      setNextOpen(open === false ? nextOpeningTime(hoursWeekly) : null);
+    };
+    update();
+    const iv = setInterval(update, 60000);
+    return () => clearInterval(iv);
+  }, [hoursWeekly]);
   const router = useRouter();
   const cart = useCart(slug);
   const { settings } = useSettings(slug, { locale: "es", currency: baseCurrency });
@@ -652,17 +667,26 @@ export default function CartView(props: Props) {
       {/* Submit */}
       <div className="fixed bottom-0 left-1/2 w-full max-w-md -translate-x-1/2 border-t bg-white p-3">
         {formError && <p className="mb-2 text-center text-xs font-medium text-red-600">⚠️ {formError}</p>}
-        <button
-          type="button"
-          onClick={submit}
-          disabled={submitting}
-          className="w-full rounded-2xl bg-brand py-3 text-base font-bold disabled:opacity-50"
-          style={{ color: "#fff" }}
-        >
-          {submitting ? "…" : (payment === "card" || payment === "transfer")
-            ? `${T.confirmPay} · ${money(total)}`
-            : `${T.placeOrder} · ${money(total)}`}
-        </button>
+        {openNow === false ? (
+          <div className="rounded-2xl bg-neutral-100 px-4 py-3 text-center">
+            <p className="text-sm font-bold text-neutral-700">🔴 El restaurante está cerrado</p>
+            <p className="mt-0.5 text-xs text-neutral-500">
+              {nextOpen ? `Los pedidos no están disponibles. ${nextOpen}.` : "Los pedidos no están disponibles en este momento."}
+            </p>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={submit}
+            disabled={submitting}
+            className="w-full rounded-2xl bg-brand py-3 text-base font-bold disabled:opacity-50"
+            style={{ color: "#fff" }}
+          >
+            {submitting ? "…" : (payment === "card" || payment === "transfer")
+              ? `${T.confirmPay} · ${money(total)}`
+              : `${T.placeOrder} · ${money(total)}`}
+          </button>
+        )}
       </div>
 
       {showCard && props.mpPublicKey && (

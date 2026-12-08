@@ -8,7 +8,7 @@ import type {
 import { t, ui, LOCALE_LABELS, LOCALE_FLAGS } from "@/lib/i18n";
 import { CURRENCIES, FALLBACK_RATES_FROM_MXN } from "@/lib/currency";
 import { tagText, type ResolvedMenu } from "@/lib/tags";
-import { isOpenNow, inTimeWindow } from "@/lib/hours";
+import { isOpenNow, inTimeWindow, nextOpeningTime } from "@/lib/hours";
 import ProductCard from "./ProductCard";
 import Chatbot from "./Chatbot";
 import TableBanner from "./TableBanner";
@@ -49,6 +49,7 @@ export default function MenuExperience({ restaurant, categories, products, table
   const [showFavs, setShowFavs] = useState(false);
   const [rates, setRates] = useState<Record<CurrencyCode, number>>(FALLBACK_RATES_FROM_MXN);
   const [openNow, setOpenNow] = useState<boolean | null>(null);
+  const [nextOpen, setNextOpen] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null); // client time for category schedules
 
   // Re-evaluate category schedules on the client (avoids SSR/timezone mismatch).
@@ -60,10 +61,16 @@ export default function MenuExperience({ restaurant, categories, products, table
 
   // Compute open/closed on the client to avoid hydration mismatch.
   useEffect(() => {
-    setOpenNow(isOpenNow(restaurant.brand.hoursWeekly));
-    const iv = setInterval(() => setOpenNow(isOpenNow(restaurant.brand.hoursWeekly)), 60000);
+    const update = () => {
+      const open = isOpenNow(restaurant.brand.hoursWeekly);
+      setOpenNow(open);
+      if (open === false) setNextOpen(nextOpeningTime(restaurant.brand.hoursWeekly, new Date(), settings.locale));
+      else setNextOpen(null);
+    };
+    update();
+    const iv = setInterval(update, 60000);
     return () => clearInterval(iv);
-  }, [restaurant.brand.hoursWeekly]);
+  }, [restaurant.brand.hoursWeekly, settings.locale]);
 
   // Apply brand color + a11y classes
   useEffect(() => {
@@ -155,6 +162,18 @@ export default function MenuExperience({ restaurant, categories, products, table
 
       {/* Promo carousel */}
       <PromoCarousel images={restaurant.brand.promos ?? []} />
+
+      {/* Closed notice */}
+      {openNow === false && (
+        <div className="mx-3 mt-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+          <p className="text-sm font-bold text-red-700">🔴 El restaurante está cerrado en este momento</p>
+          <p className="mt-0.5 text-xs text-red-600">
+            {nextOpen
+              ? `Puedes explorar el menú, pero los pedidos no están disponibles. ${nextOpen}.`
+              : "Puedes explorar el menú, pero los pedidos no están disponibles por ahora."}
+          </p>
+        </div>
+      )}
 
       {/* Settings bar */}
       <div className="sticky top-0 z-20 border-b bg-white/95 backdrop-blur">
@@ -336,14 +355,21 @@ export default function MenuExperience({ restaurant, categories, products, table
       {/* Sticky cart bar */}
       {cart.count > 0 && (
         <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-md -translate-x-1/2 p-3">
-          <Link
-            href={`/r/${slug}/cart${table ? `?mesa=${table}` : ""}`}
-            className="flex items-center justify-between rounded-2xl bg-brand px-5 py-3 shadow-lg"
-            style={{ color: "var(--brand-fg)" }}
-          >
-            <span className="font-semibold">🛒 {cart.count} · {T.cart}</span>
-            <span className="font-bold">{T.yourOrder} →</span>
-          </Link>
+          {openNow === false ? (
+            <div className="flex items-center justify-between rounded-2xl bg-neutral-700 px-5 py-3 shadow-lg">
+              <span className="text-sm font-semibold text-white">🔴 Restaurante cerrado</span>
+              <span className="text-xs text-neutral-300">{nextOpen ?? "Sin horario disponible"}</span>
+            </div>
+          ) : (
+            <Link
+              href={`/r/${slug}/cart${table ? `?mesa=${table}` : ""}`}
+              className="flex items-center justify-between rounded-2xl bg-brand px-5 py-3 shadow-lg"
+              style={{ color: "var(--brand-fg)" }}
+            >
+              <span className="font-semibold">🛒 {cart.count} · {T.cart}</span>
+              <span className="font-bold">{T.yourOrder} →</span>
+            </Link>
+          )}
         </div>
       )}
     </div>

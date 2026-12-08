@@ -30,6 +30,7 @@ export default async function CartPage({
       mpPublicKey={restaurant.brand.mpPublicKey}
       stripePublicKey={restaurant.brand.stripePublicKey}
       table={mesa}
+      hoursWeekly={restaurant.brand.hoursWeekly}
     />
   );
 }
