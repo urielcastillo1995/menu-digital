@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import type { Table, TableShape } from "@/lib/types";
 
 const CELL = 52;
-const COLS = 12;
-const ROWS = 10;
 
 interface SessionRow {
   id: string;
@@ -65,6 +63,12 @@ export default function FloorMap({ rows, selected, onSelect, onSeat, onFree, loa
 
   const roomTables = tables.filter((t) => (t.room ?? "Principal") === activeRoom);
 
+  // Canvas size adapts to the bounding box of actual tables (min 2×2)
+  const maxCol = roomTables.length ? Math.max(...roomTables.map((t) => t.posX ?? 0)) : 1;
+  const maxRow = roomTables.length ? Math.max(...roomTables.map((t) => t.posY ?? 0)) : 1;
+  const canvasCols = Math.max(maxCol + 2, 2);
+  const canvasRows = Math.max(maxRow + 2, 2);
+
   function tableColor(t: Table, session: SessionRow | undefined): string {
     if (!session) return "bg-emerald-500 hover:bg-emerald-600"; // available
     if (session.status === "reserved") return "bg-amber-400 hover:bg-amber-500";
@@ -102,10 +106,10 @@ export default function FloorMap({ rows, selected, onSelect, onSeat, onFree, loa
 
       {/* Canvas */}
       <div className="overflow-auto p-3">
-        <div className="relative bg-neutral-50 rounded-xl" style={{ width: COLS * CELL, height: ROWS * CELL }}>
+        <div className="relative bg-neutral-50 rounded-xl" style={{ width: canvasCols * CELL, height: canvasRows * CELL }}>
           {/* Grid cells */}
-          {Array.from({ length: ROWS }).map((_, row) =>
-            Array.from({ length: COLS }).map((_, col) => (
+          {Array.from({ length: canvasRows }).map((_, row) =>
+            Array.from({ length: canvasCols }).map((_, col) => (
               <div
                 key={`${col}-${row}`}
                 className="absolute border border-neutral-100"
