@@ -73,6 +73,16 @@ export default function CartView(props: Props) {
   }
 
   const [type, setType] = useState<OrderType>(table ? "dine_in" : "pickup");
+  // Check for an existing pending dine_in reservation to block duplicates
+  const [pendingReservationId, setPendingReservationId] = useState<string | null>(null);
+  useEffect(() => {
+    const stored = (() => { try { return localStorage.getItem(`salur:order:${slug}`); } catch { return null; } })();
+    if (!stored) return;
+    fetch(`/api/orders/${stored}`).then((r) => r.json()).then((data) => {
+      const o = data?.order;
+      if (o && o.type === "dine_in" && o.status === "pending_confirmation") setPendingReservationId(o.id);
+    }).catch(() => {});
+  }, [slug]);
   const [tip, setTip] = useState<number>(tipPresets.includes(10) ? 10 : tipPresets[1] ?? 0);
   const [payment, setPayment] = useState<PaymentMethod>("card");
   const [name, setName] = useState("");
@@ -527,7 +537,17 @@ export default function CartView(props: Props) {
         {type === "dine_in" && table && (
           <div className="rounded-xl bg-brand/10 px-3 py-2 text-sm text-brand">🍽️ {T.tableOrder}: {T.tableNumber} {table}</div>
         )}
-        {type === "dine_in" && !table && (
+        {type === "dine_in" && !table && pendingReservationId && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p className="text-sm font-bold text-amber-800">📌 Ya tienes una reserva en espera</p>
+            <p className="mt-1 text-xs text-amber-700">Tu reserva anterior está pendiente de confirmación por el restaurante. No puedes hacer otra hasta que sea aceptada o rechazada.</p>
+            <a href={`/r/${slug}/order/${pendingReservationId}`}
+              className="mt-2 block rounded-xl bg-amber-600 py-2 text-center text-xs font-semibold text-white">
+              Ver estado de mi reserva →
+            </a>
+          </div>
+        )}
+        {type === "dine_in" && !table && !pendingReservationId && (
           <>
             <p className="text-[11px] text-neutral-400">Reserva tu lugar: el restaurante te abrirá una mesa a tu llegada y el mesero te atenderá.</p>
             <input value={name} onChange={(e) => { setName(e.target.value); setFormError(null); }} placeholder="Nombre de la reserva *" className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
