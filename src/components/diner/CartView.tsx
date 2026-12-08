@@ -80,14 +80,17 @@ export default function CartView(props: Props) {
     if (activeTypes.includes("pickup")) return "pickup";
     return activeTypes[0] ?? "pickup";
   });
-  // Check for an existing pending dine_in reservation to block duplicates
+  // Check for any existing pending order to block duplicates across all types
   const [pendingReservationId, setPendingReservationId] = useState<string | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<{ id: string; type: string } | null>(null);
   useEffect(() => {
     const stored = (() => { try { return localStorage.getItem(`salur:order:${slug}`); } catch { return null; } })();
     if (!stored) return;
     fetch(`/api/orders/${stored}`).then((r) => r.json()).then((data) => {
       const o = data?.order;
-      if (o && o.type === "dine_in" && o.status === "pending_confirmation") setPendingReservationId(o.id);
+      if (!o || o.status !== "pending_confirmation") return;
+      if (o.type === "dine_in") setPendingReservationId(o.id);
+      setPendingOrder({ id: o.id, type: o.type });
     }).catch(() => {});
   }, [slug]);
   const [tip, setTip] = useState<number>(tipPresets.includes(10) ? 10 : tipPresets[1] ?? 0);
@@ -470,6 +473,38 @@ export default function CartView(props: Props) {
           <p className="mt-3 text-neutral-500">{T.emptyCart}</p>
           <Link href={`/r/${slug}${table ? `?mesa=${table}` : ""}`} className="mt-4 inline-block rounded-full bg-brand px-5 py-2 text-sm font-semibold" style={{ color: "#fff" }}>
             ← {T.backToMenu}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Block new orders while any order (delivery, pickup, dine_in) is pending confirmation
+  if (!table && pendingOrder) {
+    const typeLabel: Record<string, string> = { delivery: "a domicilio", pickup: "para llevar", dine_in: "en mesa" };
+    const code = pendingOrder.id.replace(/^o_/, "").toUpperCase();
+    return (
+      <div className="mx-auto grid min-h-screen max-w-md place-items-center p-6 text-center">
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-8">
+          <p className="text-5xl">⏳</p>
+          <p className="mt-4 text-lg font-bold text-amber-900">Pedido en espera</p>
+          <p className="mt-2 text-sm text-amber-800">
+            Tu pedido{typeLabel[pendingOrder.type] ? ` ${typeLabel[pendingOrder.type]}` : ""} <span className="font-semibold">#{code}</span> está pendiente de confirmación por el restaurante.
+          </p>
+          <p className="mt-2 text-sm text-amber-700">
+            Solo puedes hacer un nuevo pedido cuando este sea confirmado o rechazado.
+          </p>
+          <Link
+            href={`/r/${slug}/order/${pendingOrder.id}`}
+            className="mt-5 block rounded-2xl bg-amber-600 py-3 text-sm font-bold text-white"
+          >
+            Ver estado de mi pedido →
+          </Link>
+          <Link
+            href={`/r/${slug}`}
+            className="mt-3 block text-xs text-amber-700 underline"
+          >
+            Volver al menú
           </Link>
         </div>
       </div>
