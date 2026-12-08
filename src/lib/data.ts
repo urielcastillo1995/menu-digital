@@ -651,7 +651,9 @@ export async function getOrders(restaurantId: string): Promise<Order[]> {
         customerName: o.customer_name, customerPhone: o.customer_phone,
         paymentMethod: o.payment_method, paymentStatus: o.payment_status,
         processor: o.processor, cancelReason: o.cancel_reason ?? undefined,
-        etaNote: o.eta_note ?? undefined, createdAt: o.created_at,
+        etaNote: o.eta_note ?? undefined,
+        pendingAdditions: o.pending_additions ?? undefined,
+        createdAt: o.created_at,
       }));
       /* eslint-enable @typescript-eslint/no-explicit-any */
     }
@@ -678,7 +680,9 @@ export async function getOrder(id: string): Promise<Order | null> {
           customerName: r.customer_name, customerPhone: r.customer_phone,
           paymentMethod: r.payment_method, paymentStatus: r.payment_status,
           processor: r.processor, cancelReason: r.cancel_reason ?? undefined,
-          etaNote: r.eta_note ?? undefined, createdAt: r.created_at,
+          etaNote: r.eta_note ?? undefined,
+          pendingAdditions: r.pending_additions ?? undefined,
+          createdAt: r.created_at,
         };
       }
       /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -768,6 +772,48 @@ export async function updateOrderItems(
     const admin = getSupabaseAdmin();
     if (admin) {
       await admin.from("orders").update({ items: mergedItems, subtotal, tip, total }).eq("id", id);
+    }
+  }
+}
+
+export async function savePendingAdditions(id: string, items: Order["items"]): Promise<void> {
+  const o = store().orders.find((x) => x.id === id);
+  if (o) o.pendingAdditions = items;
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      await admin.from("orders").update({ pending_additions: items }).eq("id", id);
+    }
+  }
+}
+
+export async function acceptOrderAdditions(id: string, newEtaNote?: string): Promise<void> {
+  const order = await getOrder(id);
+  if (!order || !order.pendingAdditions?.length) return;
+  const mergedItems = [...order.items];
+  for (const ni of order.pendingAdditions) {
+    const existing = mergedItems.find(
+      (i) => i.productId === ni.productId && (i.notes ?? "") === (ni.notes ?? ""),
+    );
+    if (existing) existing.qty += ni.qty;
+    else mergedItems.push(ni);
+  }
+  const subtotal = mergedItems.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  const tipRate = order.subtotal > 0 ? order.tip / order.subtotal : 0;
+  const tip = Math.round(subtotal * tipRate);
+  const total = subtotal + tip + order.deliveryFee;
+  const o = store().orders.find((x) => x.id === id);
+  if (o) {
+    o.items = mergedItems; o.subtotal = subtotal; o.tip = tip; o.total = total;
+    o.pendingAdditions = undefined;
+    if (newEtaNote) o.etaNote = newEtaNote;
+  }
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const patch: Record<string, unknown> = { items: mergedItems, subtotal, tip, total, pending_additions: null };
+      if (newEtaNote) patch.eta_note = newEtaNote;
+      await admin.from("orders").update(patch).eq("id", id);
     }
   }
 }

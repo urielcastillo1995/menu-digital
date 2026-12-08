@@ -257,7 +257,7 @@ export default function CartView(props: Props) {
           router.push(`/r/${slug}/order/${addToOrderId}`);
         } else {
           const d = await res.json();
-          setFormError(d?.error === "order_not_editable" ? "El pedido ya no se puede modificar (ya fue confirmado)." : "No se pudo agregar al pedido.");
+          setFormError(d?.error === "order_not_editable" ? "Tu pedido ya fue entregado o cancelado y no se puede modificar." : "No se pudo agregar al pedido.");
         }
       } finally {
         setSubmitting(false);
