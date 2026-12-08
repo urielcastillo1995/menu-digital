@@ -90,7 +90,7 @@ export default function CartView(props: Props) {
     if (addTo) { setAddToOrderId(addTo); return; } // in add-to mode, skip block check
     const stored = (() => { try { return localStorage.getItem(`salur:order:${slug}`); } catch { return null; } })();
     if (!stored) return;
-    const BLOCK_STATUSES = ["pending_confirmation", "received", "preparing", "ready"];
+    const BLOCK_STATUSES = ["pending_confirmation", "received", "preparing", "ready", "dispatched"];
     fetch(`/api/orders/${stored}`).then((r) => r.json()).then((data) => {
       const o = data?.order;
       if (!o || !BLOCK_STATUSES.includes(o.status)) return;
@@ -515,9 +515,9 @@ export default function CartView(props: Props) {
     const typeLabel: Record<string, string> = { delivery: "a domicilio", pickup: "para llevar", dine_in: "en mesa" };
     const code = pendingOrder.id.replace(/^o_/, "").toUpperCase();
     const isActive = pendingOrder.status !== "pending_confirmation";
-    const canAdd = pendingOrder.status === "pending_confirmation" || pendingOrder.status === "received" || pendingOrder.status === "preparing";
-    const isReadyDelivery = pendingOrder.status === "ready" && pendingOrder.type === "delivery";
-    const isReadyPickup = pendingOrder.status === "ready" && pendingOrder.type === "pickup";
+    const canAdd = pendingOrder.status === "pending_confirmation" || pendingOrder.status === "received" || pendingOrder.status === "preparing" || pendingOrder.status === "ready";
+    const isReadyDelivery = pendingOrder.status === "dispatched" && pendingOrder.type === "delivery";
+    const isReadyPickup = pendingOrder.status === "dispatched" && pendingOrder.type === "pickup";
 
     const icon = isReadyDelivery ? "🛵" : isReadyPickup ? "✅" : isActive ? "👨‍🍳" : "⏳";
     const title = isReadyDelivery ? "¡Tu pedido va en camino!"

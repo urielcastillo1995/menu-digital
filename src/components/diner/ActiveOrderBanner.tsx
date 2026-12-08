@@ -59,13 +59,13 @@ export default function ActiveOrderBanner({ slug }: { slug: string }) {
   } else if (order.type === "dine_in" && order.tableLabel) {
     bg = "bg-emerald-50"; text = "text-emerald-800";
     msg = `🍽️ ¡Te asignaron ${order.tableLabel}!`;
-  } else if (order.status === "ready" && order.type === "delivery") {
+  } else if (order.status === "dispatched" && order.type === "delivery") {
     bg = "bg-blue-50"; text = "text-blue-800";
     msg = `🛵 ¡Tu pedido #${code} va en camino!${eta ? ` · Llega en ${eta} min` : ""}`;
-  } else if (order.status === "ready" && order.type === "pickup") {
+  } else if (order.status === "dispatched" && order.type === "pickup") {
     bg = "bg-emerald-50"; text = "text-emerald-800";
     msg = `✅ ¡Tu pedido #${code} está listo para recoger!${eta ? ` · Desde las ${eta}` : ""}`;
-  } else if (order.status === "preparing") {
+  } else if (order.status === "ready" || order.status === "preparing") {
     bg = "bg-emerald-50"; text = "text-emerald-800";
     msg = `👨‍🍳 Preparando tu pedido #${code}${eta && order.type === "delivery" ? ` · Llega en ~${eta} min` : eta && order.type === "pickup" ? ` · Listo a las ${eta}` : ""}`;
   } else {

@@ -15,7 +15,7 @@ export type BillingPeriod = "monthly" | "annual";
 export type Role = "SUPER_ADMIN" | "RESTAURANT_ADMIN" | "STAFF";
 
 export type OrderType = "dine_in" | "pickup" | "delivery";
-export type OrderStatus = "pending_confirmation" | "received" | "preparing" | "ready" | "delivered" | "canceled";
+export type OrderStatus = "pending_confirmation" | "received" | "preparing" | "ready" | "dispatched" | "delivered" | "canceled";
 export type PaymentMethod = "card" | "transfer" | "cash" | "cod"; // cod = cash/card on delivery
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 export type PaymentProcessor = "stripe" | "mercadopago" | "manual";

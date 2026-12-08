@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/currency";
 import { orderCode } from "@/lib/whatsapp";
 import type { Order, OrderStatus, OrderType, PaymentMethod } from "@/lib/types";
 
-const ACTIVE_STATUSES: OrderStatus[] = ["received", "preparing", "ready"];
+const ACTIVE_STATUSES: OrderStatus[] = ["received", "preparing", "ready", "dispatched"];
 
 const TYPE_LABEL: Record<OrderType, string> = {
   delivery: "🛵 Domicilio",
@@ -24,7 +24,8 @@ const PAY_LABEL: Record<PaymentMethod, string> = {
 const STATUS_META: Record<string, { label: string; color: string }> = {
   received: { label: "Recibido", color: "bg-blue-100 text-blue-700" },
   preparing: { label: "Preparando", color: "bg-amber-100 text-amber-700" },
-  ready: { label: "Listo", color: "bg-emerald-100 text-emerald-700" },
+  ready: { label: "Listo en cocina", color: "bg-emerald-100 text-emerald-700" },
+  dispatched: { label: "En camino / Por recoger", color: "bg-purple-100 text-purple-700" },
 };
 
 export default function FulfillmentPanel({
@@ -163,12 +164,13 @@ export default function FulfillmentPanel({
           const money = (n: number) => formatMoney(n, o.currency);
           const meta = STATUS_META[o.status];
 
-          // Caja solo gestiona la última milla: cuando el pedido ya está listo,
-          // marca en camino (delivery) o listo para recoger (pickup) → entregado.
+          // Caja gestiona la última milla: ready → dispatched → delivered.
           // El avance received→preparing→ready es exclusivo de cocina.
           const nextAction: { label: string; status: OrderStatus; color: string } | null =
-            o.status === "ready" && o.type === "delivery" ? { label: "🛵 En camino", status: "delivered", color: "bg-blue-600" } :
-            o.status === "ready" && o.type === "pickup" ? { label: "✅ Listo para recoger", status: "delivered", color: "bg-emerald-600" } :
+            o.status === "ready" && o.type === "delivery" ? { label: "🛵 En camino", status: "dispatched", color: "bg-blue-600" } :
+            o.status === "ready" && o.type === "pickup" ? { label: "✅ Listo para recoger", status: "dispatched", color: "bg-emerald-600" } :
+            o.status === "dispatched" && o.type === "delivery" ? { label: "✓ Marcar como entregado", status: "delivered", color: "bg-[#E8552A]" } :
+            o.status === "dispatched" && o.type === "pickup" ? { label: "✓ Marcar como recogido", status: "delivered", color: "bg-[#E8552A]" } :
             null;
 
           return (

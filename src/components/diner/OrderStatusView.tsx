@@ -9,7 +9,7 @@ import { waLink, orderCode } from "@/lib/whatsapp";
 import { useSettings } from "./useSettings";
 import type { OrderType, PaymentMethod } from "@/lib/types";
 
-const STEPS: OrderStatus[] = ["received", "preparing", "ready", "delivered"];
+const STEPS: OrderStatus[] = ["received", "preparing", "dispatched", "delivered"];
 const TYPE_LABEL: Record<OrderType, string> = { dine_in: "🍽️ En mesa", pickup: "🥡 Para llevar", delivery: "🛵 A domicilio" };
 const PAY_LABEL: Record<PaymentMethod, string> = { card: "💳 Tarjeta", transfer: "🏦 Transferencia", cash: "💵 Efectivo", cod: "💵 Efectivo contra entrega" };
 
@@ -91,13 +91,16 @@ export default function OrderStatusView({
     pending_confirmation: "⏳ Pendiente de confirmación",
     received: T.statusReceived,
     preparing: T.statusPreparing,
-    ready: order.type === "delivery" ? "🛵 En camino" : order.type === "pickup" ? "✅ Listo para recoger" : T.statusReady,
+    ready: T.statusPreparing, // "ready" = cocina terminó, aún no sale — sigue mostrando "En preparación"
+    dispatched: order.type === "delivery" ? "🛵 En camino" : "✅ Listo para recoger",
     delivered: T.statusDelivered,
     canceled: "✕",
   };
   const pending = order.status === "pending_confirmation";
   const rejected = order.status === "canceled";
-  const currentIdx = STEPS.indexOf(order.status);
+  // "ready" means kitchen done but not yet dispatched — treat it as step 2 (preparing) for the progress bar.
+  const displayStatus = order.status === "ready" ? "preparing" : order.status;
+  const currentIdx = STEPS.indexOf(displayStatus);
   const money = (n: number) => formatMoney(n, order.currency);
 
   // Caja rejected the order → show a clear rejection instead of "order received".
@@ -160,15 +163,15 @@ export default function OrderStatusView({
           </div>
         )}
 
-        {/* "En camino" highlight when ready for delivery */}
-        {order.status === "ready" && order.type === "delivery" && (
+        {/* "En camino" highlight when dispatched for delivery */}
+        {order.status === "dispatched" && order.type === "delivery" && (
           <div className="mt-4 rounded-2xl bg-blue-100 px-4 py-3 text-center">
             <p className="text-base font-bold text-blue-800">🛵 ¡Tu pedido va en camino!</p>
             <p className="mt-0.5 text-xs text-blue-700">El repartidor ya salió hacia tu dirección.</p>
           </div>
         )}
-        {/* "Listo para recoger" highlight when ready for pickup */}
-        {order.status === "ready" && order.type === "pickup" && (
+        {/* "Listo para recoger" highlight when dispatched for pickup */}
+        {order.status === "dispatched" && order.type === "pickup" && (
           <div className="mt-4 rounded-2xl bg-emerald-100 px-4 py-3 text-center">
             <p className="text-base font-bold text-emerald-800">✅ ¡Tu pedido está listo!</p>
             <p className="mt-0.5 text-xs text-emerald-700">Pasa a recogerlo cuando gustes.</p>
