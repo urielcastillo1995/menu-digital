@@ -113,7 +113,9 @@ export default function CajaView({ restaurantName, slug }: { restaurantName?: st
       <DaySales />
     </div>
     <PendingOrders restaurantName={restaurantName} />
-    <FulfillmentPanel restaurantName={restaurantName} slug={slug} />
+    <div className="mb-4">
+      <FulfillmentPanel restaurantName={restaurantName} slug={slug} />
+    </div>
     <div className="grid gap-4 md:grid-cols-[18rem_1fr]">
       {/* Table list */}
       <div className="rounded-2xl bg-white p-3 shadow-sm">
