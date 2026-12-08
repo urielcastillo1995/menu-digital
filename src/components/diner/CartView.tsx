@@ -211,11 +211,13 @@ export default function CartView(props: Props) {
   function validate(): string | null {
     if (type === "dine_in" && !table) {
       if (!name.trim()) return "Escribe el nombre de la reserva.";
+      if (!phone.trim()) return "Escribe tu teléfono de contacto.";
       if (!pickupTime.trim()) return "Indica tu hora de llegada.";
       if (!partySize || partySize < 1) return "Indica cuántas personas son.";
     }
     if (type === "pickup") {
       if (!name.trim()) return "Escribe el nombre de quien recoge.";
+      if (!phone.trim()) return "Escribe tu teléfono de contacto.";
       if (!pickupTime.trim()) return "Indica la hora de recogida.";
     }
     if (type === "delivery") {
@@ -571,6 +573,7 @@ export default function CartView(props: Props) {
           <>
             <p className="text-[11px] text-neutral-400">Reserva tu lugar: el restaurante te abrirá una mesa a tu llegada y el mesero te atenderá.</p>
             <input value={name} onChange={(e) => { setName(e.target.value); setFormError(null); }} placeholder="Nombre de la reserva *" className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
+            <input value={phone} onChange={(e) => { setPhone(e.target.value); setFormError(null); }} type="tel" placeholder="Teléfono de contacto *" className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
             <div className="relative">
               <label className="block text-[11px] text-neutral-400 mb-0.5 px-1">Hora de llegada *</label>
               <input type="time" value={pickupTime} onChange={(e) => { setPickupTime(e.target.value); setFormError(null); }} required className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
@@ -593,6 +596,7 @@ export default function CartView(props: Props) {
               </div>
             )}
             <input value={name} onChange={(e) => { setName(e.target.value); setFormError(null); }} placeholder="Nombre de quien recoge *" className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
+            <input value={phone} onChange={(e) => { setPhone(e.target.value); setFormError(null); }} type="tel" placeholder="Teléfono de contacto *" className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
             <div className="relative">
               <label className="block text-[11px] text-neutral-400 mb-0.5 px-1">{T.pickupTime} *</label>
               <input type="time" value={pickupTime} onChange={(e) => { setPickupTime(e.target.value); setFormError(null); }} required className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
