@@ -331,46 +331,46 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
         </div>
       )}
 
-      {/* Table picker for a “comer aquí” reservation */}
+      {/* Table picker for a "comer aquí" reservation */}
       {picker && (
-        <div className=”fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center” onClick={() => setPicker(null)}>
-          <div className=”w-full max-w-md rounded-t-3xl bg-white p-4 sm:rounded-3xl” onClick={(e) => e.stopPropagation()}>
-            <div className=”mb-1 flex items-center justify-between”>
-              <h3 className=”text-base font-bold”>Elige una mesa</h3>
-              <button onClick={() => setPicker(null)} className=”text-neutral-400”>✕</button>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setPicker(null)}>
+          <div className="w-full max-w-md rounded-t-3xl bg-white p-4 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="text-base font-bold">Elige una mesa</h3>
+              <button onClick={() => setPicker(null)} className="text-neutral-400">✕</button>
             </div>
-            <p className=”mb-3 text-xs text-neutral-500”>
-              {picker.customerName || “Reserva”} · 👥 {picker.partySize ?? 1} · 🕒 llega {picker.pickupTime || “—“}
+            <p className="mb-3 text-xs text-neutral-500">
+              {picker.customerName || "Reserva"} · 👥 {picker.partySize ?? 1} · 🕒 llega {picker.pickupTime || "—"}
             </p>
             {tables.length === 0 ? (
-              <p className=”py-4 text-center text-sm text-neutral-400”>No hay mesas configuradas. Agrégalas en “QR mesas”.</p>
+              <p className="py-4 text-center text-sm text-neutral-400">No hay mesas configuradas. Agrégalas en "QR mesas".</p>
             ) : (
-              <div className=”grid grid-cols-3 gap-2”>
+              <div className="grid grid-cols-3 gap-2">
                 {tables.map((t) => (
-                  <button key={t.id} type=”button” disabled={t.occupied}
+                  <button key={t.id} type="button" disabled={t.occupied}
                     onClick={() => setSelected(t)}
                     className={`rounded-xl border px-2 py-3 text-sm font-semibold ${
-                      t.occupied ? “cursor-not-allowed border-neutral-100 bg-neutral-100 text-neutral-300”
-                      : selected?.id === t.id ? “border-[#E8552A] bg-[#E8552A]/10 text-[#E8552A]”
-                      : “border-neutral-200 text-neutral-700 hover:border-[#E8552A]”
+                      t.occupied ? "cursor-not-allowed border-neutral-100 bg-neutral-100 text-neutral-300"
+                      : selected?.id === t.id ? "border-[#E8552A] bg-[#E8552A]/10 text-[#E8552A]"
+                      : "border-neutral-200 text-neutral-700 hover:border-[#E8552A]"
                     }`}>
                     {t.label}
-                    {t.occupied && <span className=”block text-[10px] font-normal”>ocupada</span>}
+                    {t.occupied && <span className="block text-[10px] font-normal">ocupada</span>}
                   </button>
                 ))}
               </div>
             )}
-            <div className=”mt-4 flex gap-2”>
-              <button onClick={() => assignTable(“seat”)} disabled={!selected || busy === picker.id}
-                className=”flex-1 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40”>
+            <div className="mt-4 flex gap-2">
+              <button onClick={() => assignTable("seat")} disabled={!selected || busy === picker.id}
+                className="flex-1 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
                 🍽️ Sentar ahora
               </button>
-              <button onClick={() => assignTable(“reserve”)} disabled={!selected || busy === picker.id}
-                className=”flex-1 rounded-xl border border-neutral-300 px-3 py-2.5 text-sm font-semibold text-neutral-600 disabled:opacity-40”>
+              <button onClick={() => assignTable("reserve")} disabled={!selected || busy === picker.id}
+                className="flex-1 rounded-xl border border-neutral-300 px-3 py-2.5 text-sm font-semibold text-neutral-600 disabled:opacity-40">
                 📌 Apartar para su hora
               </button>
             </div>
-            <p className=”mt-2 text-center text-[11px] text-neutral-400”>”Sentar ahora” manda el pedido a cocina. “Apartar” guarda la mesa hasta que lleguen.</p>
+            <p className="mt-2 text-center text-[11px] text-neutral-400">"Sentar ahora" manda el pedido a cocina. "Apartar" guarda la mesa hasta que lleguen.</p>
           </div>
         </div>
       )}
@@ -379,46 +379,46 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
 
       {/* Accept-additions modal — allows caja to optionally update the ETA */}
       {addEtaPicker && (
-        <div className=”fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center” onClick={() => setAddEtaPicker(null)}>
-          <div className=”w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl” onClick={(e) => e.stopPropagation()}>
-            <div className=”mb-1 flex items-center justify-between”>
-              <h3 className=”text-base font-bold”>✓ Aceptar productos adicionales</h3>
-              <button onClick={() => setAddEtaPicker(null)} className=”text-neutral-400”>✕</button>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setAddEtaPicker(null)}>
+          <div className="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="text-base font-bold">✓ Aceptar productos adicionales</h3>
+              <button onClick={() => setAddEtaPicker(null)} className="text-neutral-400">✕</button>
             </div>
-            <p className=”mb-1 text-xs text-neutral-500”>#{orderCode(addEtaPicker.id)} · {addEtaPicker.customerName}</p>
-            <ul className=”mb-3 space-y-0.5 text-sm text-neutral-700”>
+            <p className="mb-1 text-xs text-neutral-500">#{orderCode(addEtaPicker.id)} · {addEtaPicker.customerName}</p>
+            <ul className="mb-3 space-y-0.5 text-sm text-neutral-700">
               {(addEtaPicker.pendingAdditions ?? []).map((it, i) => (
                 <li key={i}>➕ {it.qty}× {it.name}</li>
               ))}
             </ul>
-            <p className=”mb-2 text-xs font-semibold text-neutral-500”>
-              {addEtaPicker.type === “delivery” ? “ACTUALIZAR TIEMPO ESTIMADO (OPCIONAL)” : “ACTUALIZAR HORA DE RECOGIDA (OPCIONAL)”}
+            <p className="mb-2 text-xs font-semibold text-neutral-500">
+              {addEtaPicker.type === "delivery" ? "ACTUALIZAR TIEMPO ESTIMADO (OPCIONAL)" : "ACTUALIZAR HORA DE RECOGIDA (OPCIONAL)"}
             </p>
-            {addEtaPicker.type === “delivery” ? (
+            {addEtaPicker.type === "delivery" ? (
               <div>
-                <div className=”mb-2 flex gap-2”>
-                  {[“15”, “20”, “30”, “45”, “60”].map((v) => (
-                    <button key={v} type=”button” onClick={() => setAddEtaInput(v)}
-                      className={`flex-1 rounded-xl border py-2 text-sm font-semibold ${addEtaInput === v ? “border-blue-500 bg-blue-50 text-blue-700” : “border-neutral-200 text-neutral-600”}`}>
+                <div className="mb-2 flex gap-2">
+                  {["15", "20", "30", "45", "60"].map((v) => (
+                    <button key={v} type="button" onClick={() => setAddEtaInput(v)}
+                      className={`flex-1 rounded-xl border py-2 text-sm font-semibold ${addEtaInput === v ? "border-blue-500 bg-blue-50 text-blue-700" : "border-neutral-200 text-neutral-600"}`}>
                       {v}
                     </button>
                   ))}
                 </div>
-                <input value={addEtaInput} onChange={(e) => setAddEtaInput(e.target.value)} placeholder=”Otro (ej. 25)” className=”w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm” />
+                <input value={addEtaInput} onChange={(e) => setAddEtaInput(e.target.value)} placeholder="Otro (ej. 25)" className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
               </div>
             ) : (
-              <input type=”time” value={addEtaInput} onChange={(e) => setAddEtaInput(e.target.value)} className=”w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm” />
+              <input type="time" value={addEtaInput} onChange={(e) => setAddEtaInput(e.target.value)} className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
             )}
-            <div className=”mt-4 flex gap-2”>
-              <button type=”button” disabled={busy === addEtaPicker.id}
-                onClick={() => acceptAdditions(addEtaPicker, “”)}
-                className=”flex-1 rounded-xl border border-neutral-200 py-2.5 text-sm font-semibold text-neutral-500 disabled:opacity-50”>
-                {busy === addEtaPicker.id ? “…” : “Sin cambios”}
+            <div className="mt-4 flex gap-2">
+              <button type="button" disabled={busy === addEtaPicker.id}
+                onClick={() => acceptAdditions(addEtaPicker, "")}
+                className="flex-1 rounded-xl border border-neutral-200 py-2.5 text-sm font-semibold text-neutral-500 disabled:opacity-50">
+                {busy === addEtaPicker.id ? "…" : "Sin cambios"}
               </button>
-              <button type=”button” disabled={busy === addEtaPicker.id}
+              <button type="button" disabled={busy === addEtaPicker.id}
                 onClick={() => acceptAdditions(addEtaPicker, addEtaInput.trim())}
-                className=”flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white disabled:opacity-50”>
-                {busy === addEtaPicker.id ? “…” : “✓ Aceptar”}
+                className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+                {busy === addEtaPicker.id ? "…" : "✓ Aceptar"}
               </button>
             </div>
           </div>
