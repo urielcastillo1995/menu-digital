@@ -83,7 +83,11 @@ export default function CartView(props: Props) {
   // Check for any existing pending order to block duplicates across all types
   const [pendingReservationId, setPendingReservationId] = useState<string | null>(null);
   const [pendingOrder, setPendingOrder] = useState<{ id: string; type: string } | null>(null);
+  // "add-to" mode: the customer chose to append items to a pending order
+  const [addToOrderId, setAddToOrderId] = useState<string | null>(null);
   useEffect(() => {
+    const addTo = (() => { try { return localStorage.getItem(`salur:adding:${slug}`); } catch { return null; } })();
+    if (addTo) { setAddToOrderId(addTo); return; } // in add-to mode, skip block check
     const stored = (() => { try { return localStorage.getItem(`salur:order:${slug}`); } catch { return null; } })();
     if (!stored) return;
     fetch(`/api/orders/${stored}`).then((r) => r.json()).then((data) => {
@@ -234,6 +238,32 @@ export default function CartView(props: Props) {
 
   async function submit() {
     if (!cart.lines.length || submitting) return;
+
+    // Add-to mode: PATCH the existing pending order instead of creating a new one.
+    if (addToOrderId) {
+      setSubmitting(true);
+      try {
+        const res = await fetch(`/api/orders/${addToOrderId}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: cart.lines.map((l) => ({ productId: l.productId, upsellId: l.upsellId, qty: l.qty, notes: l.notes, name: l.name })),
+            tipPercent: tip,
+          }),
+        });
+        if (res.ok) {
+          cart.clear();
+          try { localStorage.removeItem(`salur:adding:${slug}`); } catch { /* ignore */ }
+          router.push(`/r/${slug}/order/${addToOrderId}`);
+        } else {
+          const d = await res.json();
+          setFormError(d?.error === "order_not_editable" ? "El pedido ya no se puede modificar (ya fue confirmado)." : "No se pudo agregar al pedido.");
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const err = validate();
     if (err) { setFormError(err); return; }
     setFormError(null);
@@ -494,9 +524,20 @@ export default function CartView(props: Props) {
           <p className="mt-2 text-sm text-amber-700">
             Solo puedes hacer un nuevo pedido cuando este sea confirmado o rechazado.
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              try { localStorage.setItem(`salur:adding:${slug}`, pendingOrder.id); } catch { /* ignore */ }
+              setAddToOrderId(pendingOrder.id);
+              setPendingOrder(null);
+            }}
+            className="mt-5 block w-full rounded-2xl bg-amber-600 py-3 text-sm font-bold text-white"
+          >
+            ➕ Agregar algo más a este pedido
+          </button>
           <Link
             href={`/r/${slug}/order/${pendingOrder.id}`}
-            className="mt-5 block rounded-2xl bg-amber-600 py-3 text-sm font-bold text-white"
+            className="mt-2 block rounded-2xl border border-amber-300 py-3 text-sm font-semibold text-amber-800"
           >
             Ver estado de mi pedido →
           </Link>
@@ -531,6 +572,25 @@ export default function CartView(props: Props) {
         <Link href={`/r/${slug}${table ? `?mesa=${table}` : ""}`} className="text-neutral-500">←</Link>
         <h1 className="font-semibold">{T.yourOrder}</h1>
       </header>
+
+      {/* Add-to-order banner */}
+      {addToOrderId && (
+        <div className="mx-3 mt-3 flex items-center justify-between gap-2 rounded-2xl bg-amber-50 px-4 py-2.5">
+          <p className="text-sm font-semibold text-amber-800">
+            ➕ Agregando al pedido #{addToOrderId.replace(/^o_/, "").toUpperCase()}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              try { localStorage.removeItem(`salur:adding:${slug}`); } catch { /* ignore */ }
+              setAddToOrderId(null);
+            }}
+            className="text-xs text-amber-600 underline"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
 
       {/* Lines */}
       <div className="space-y-2 p-3">
@@ -771,7 +831,9 @@ export default function CartView(props: Props) {
             className="w-full rounded-2xl bg-brand py-3 text-base font-bold disabled:opacity-50"
             style={{ color: "#fff" }}
           >
-            {submitting ? "…" : (payment === "card" || payment === "transfer")
+            {submitting ? "…" : addToOrderId
+              ? `Agregar al pedido · ${money(cart.subtotal + Math.round(cart.subtotal * (tip / 100)))}`
+              : (payment === "card" || payment === "transfer")
               ? `${T.confirmPay} · ${money(total)}`
               : `${T.placeOrder} · ${money(total)}`}
           </button>

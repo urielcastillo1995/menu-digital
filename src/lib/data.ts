@@ -737,6 +737,40 @@ export async function updatePaymentStatus(id: string, paymentStatus: Order["paym
   }
 }
 
+export async function updateOrderItems(
+  id: string,
+  newItems: Order["items"],
+  subtotal: number,
+  tip: number,
+  total: number,
+): Promise<void> {
+  const o = store().orders.find((x) => x.id === id);
+  if (o) {
+    // Merge: increment qty if the same product+notes already exists, else append.
+    for (const ni of newItems) {
+      const existing = o.items.find(
+        (i) => i.productId === ni.productId && (i.notes ?? "") === (ni.notes ?? ""),
+      );
+      if (existing) existing.qty += ni.qty;
+      else o.items.push(ni);
+    }
+    o.subtotal = subtotal;
+    o.tip = tip;
+    o.total = total;
+  }
+  if (flags.supabase) {
+    const admin = getSupabaseAdmin();
+    if (admin) {
+      const updated = store().orders.find((x) => x.id === id);
+      if (updated) {
+        await admin.from("orders").update({
+          items: updated.items, subtotal, tip, total,
+        }).eq("id", id);
+      }
+    }
+  }
+}
+
 export async function toggleProductAvailable(id: string, available: boolean, restaurantId?: string): Promise<void> {
   const p = store().products.find((x) => x.id === id);
   if (p) p.available = available;
