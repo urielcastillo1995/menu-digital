@@ -40,6 +40,14 @@ function toMinutes(hhmm: string): number {
   return (h || 0) * 60 + (m || 0);
 }
 
+/** Converts "HH:MM" (24h) to "H:MM AM/PM". */
+function toAmPm(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const suffix = h < 12 ? "AM" : "PM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
 /**
  * Returns a human-readable string for when the venue next opens, e.g.:
  * "Hoy a las 13:00", "Mañana a las 09:00", "El Viernes a las 13:00"
@@ -64,7 +72,7 @@ export function nextOpeningTime(
     // Skip today entirely if manually closed, or if opening time already passed
     if (offset === 0 && (isManualClosedToday || mins >= toMinutes(day.open))) continue;
     const label = offset === 0 ? "Abrimos hoy" : offset === 1 ? "Abrimos mañana" : `Abrimos el ${WEEKDAY_LABELS[WEEKDAYS[idx]][locale]}`;
-    return `${label} a las ${day.open}`;
+    return `${label} a las ${toAmPm(day.open)}`;
   }
   return null;
 }
