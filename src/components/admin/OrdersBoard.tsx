@@ -12,7 +12,7 @@ const COLUMNS: { status: OrderStatus; label: string; color: string }[] = [
 ];
 
 const NEXT: Record<OrderStatus, OrderStatus | null> = {
-  pending_confirmation: null, received: "preparing", preparing: "ready", ready: "delivered",
+  pending_confirmation: null, received: "preparing", preparing: "ready", ready: null,
   delivered: null, canceled: null,
 };
 
@@ -131,14 +131,9 @@ export default function OrdersBoard({
                       {NEXT[o.status] && (
                         <button
                           onClick={() => move(o, NEXT[o.status])}
-                          className={`flex-1 rounded-lg py-1.5 text-xs font-semibold text-white ${
-                            NEXT[o.status] === "ready" && o.type === "delivery" ? "bg-blue-600" :
-                            NEXT[o.status] === "ready" && o.type === "pickup" ? "bg-emerald-600" :
-                            "bg-[#E8552A]"
-                          }`}
+                          className="flex-1 rounded-lg py-1.5 text-xs font-semibold text-white bg-[#E8552A]"
                         >
-                          {NEXT[o.status] === "ready" && o.type === "delivery" ? "🛵 En camino" :
-                           NEXT[o.status] === "ready" && o.type === "pickup" ? "✅ Listo para recoger" :
+                          {NEXT[o.status] === "ready" ? "✓ Listo" :
                            `→ ${COLUMNS.find((c) => c.status === NEXT[o.status])?.label}`}
                         </button>
                       )}
