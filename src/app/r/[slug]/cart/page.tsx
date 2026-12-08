@@ -33,6 +33,7 @@ export default async function CartPage({
       hoursWeekly={restaurant.brand.hoursWeekly}
       manualClosedDate={restaurant.brand.manualClosedDate}
       enabledOrderTypes={restaurant.brand.enabledOrderTypes}
+      pickupBonus={restaurant.brand.pickupBonus}
     />
   );
 }

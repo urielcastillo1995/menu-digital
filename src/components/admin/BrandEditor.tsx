@@ -36,6 +36,7 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
     whatsapp: restaurant.socials?.whatsapp ?? "",
     tipPresets: restaurant.tipPresets.join(", "),
     deliveryFee: restaurant.deliveryFee,
+    pickupBonus: restaurant.brand.pickupBonus ?? "",
     taxIncluded: restaurant.taxIncluded,
     transferBank: restaurant.brand.transfer?.bank ?? "",
     transferClabe: restaurant.brand.transfer?.clabe ?? "",
@@ -115,6 +116,7 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
             stripePublicKey: form.stripePublicKey.trim() || undefined,
             promos: promos.filter(Boolean),
             enabledOrderTypes,
+            pickupBonus: form.pickupBonus.trim() || undefined,
           },
         }),
       });
@@ -165,7 +167,8 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
           <Text label="Instagram" value={form.instagram} onChange={(v) => set({ instagram: v })} />
           <Text label="WhatsApp" value={form.whatsapp} onChange={(v) => set({ whatsapp: v })} />
           <Text label="Propinas sugeridas (%)" value={form.tipPresets} onChange={(v) => set({ tipPresets: v })} />
-          <Text label="Costo de envío" value={String(form.deliveryFee)} onChange={(v) => set({ deliveryFee: Number(v) || 0 })} />
+          <Text label="Costo de envío (0 = gratis)" value={String(form.deliveryFee)} onChange={(v) => set({ deliveryFee: Number(v) || 0 })} />
+          <Text label="Incentivo para llevar (opcional)" value={form.pickupBonus} onChange={(v) => set({ pickupBonus: v })} placeholder="Ej: ¡Te regalamos un refresco al recoger!" />
         </div>
       </div>
 
@@ -363,11 +366,11 @@ function PayToggle({ label, on, onToggle }: { label: string; on: boolean; onTogg
   );
 }
 
-function Text({ label, value, onChange, className = "" }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
+function Text({ label, value, onChange, className = "", placeholder }: { label: string; value: string; onChange: (v: string) => void; className?: string; placeholder?: string }) {
   return (
     <label className={`block text-xs text-neutral-500 ${className}`}>
       {label}
-      <input value={value} onChange={(e) => onChange(e.target.value)}
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
         className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900" />
     </label>
   );

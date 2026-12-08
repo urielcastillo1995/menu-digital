@@ -74,6 +74,7 @@ export interface Brand {
   promos?: string[]; // hasta 3 imágenes para el carrusel de promociones en el menú
   manualClosedDate?: string; // ISO date (YYYY-MM-DD) of a one-day override closure; auto-expires next day
   enabledOrderTypes?: OrderType[]; // which order types appear in the diner cart (defaults to all 3 when absent)
+  pickupBonus?: string; // optional incentive message shown when the diner selects pickup, e.g. "¡Te regalamos un refresco!"
 }
 
 /** A custom menu tag the owner can edit (diet, allergen or badge). Label in es. */

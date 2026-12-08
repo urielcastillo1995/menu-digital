@@ -32,10 +32,11 @@ interface Props {
   hoursWeekly?: WeeklyHours;
   manualClosedDate?: string;
   enabledOrderTypes?: OrderType[];
+  pickupBonus?: string;
 }
 
 export default function CartView(props: Props) {
-  const { slug, baseCurrency, tipPresets, deliveryFee, table, hoursWeekly, manualClosedDate, enabledOrderTypes } = props;
+  const { slug, baseCurrency, tipPresets, deliveryFee, table, hoursWeekly, manualClosedDate, enabledOrderTypes, pickupBonus } = props;
   const activeTypes: OrderType[] = enabledOrderTypes?.length ? enabledOrderTypes : ["pickup", "delivery", "dine_in"];
   const [openNow, setOpenNow] = useState<boolean | null>(null);
   const [nextOpen, setNextOpen] = useState<string | null>(null);
@@ -586,6 +587,11 @@ export default function CartView(props: Props) {
         )}
         {type === "pickup" && (
           <>
+            {pickupBonus && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+                🎁 {pickupBonus}
+              </div>
+            )}
             <input value={name} onChange={(e) => { setName(e.target.value); setFormError(null); }} placeholder="Nombre de quien recoge *" className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
             <div className="relative">
               <label className="block text-[11px] text-neutral-400 mb-0.5 px-1">{T.pickupTime} *</label>
@@ -699,7 +705,11 @@ export default function CartView(props: Props) {
       <div className="mx-3 space-y-1 rounded-2xl bg-white p-4 text-sm shadow-sm">
         <div className="flex justify-between"><span className="text-neutral-500">{T.subtotal}</span><span>{money(cart.subtotal)}</span></div>
         <div className="flex justify-between"><span className="text-neutral-500">{T.tip}</span><span>{money(tipAmount)}</span></div>
-        {delivery > 0 && <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span>{money(delivery)}</span></div>}
+        {type === "delivery" && (
+          delivery > 0
+            ? <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span>{money(delivery)}</span></div>
+            : <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span className="font-semibold text-emerald-600">🎉 Gratis</span></div>
+        )}
         <div className="mt-1 flex justify-between border-t pt-2 text-base font-bold"><span>{T.total}</span><span>{money(total)}</span></div>
         {props.taxIncluded && <p className="pt-1 text-[11px] text-neutral-400">IVA incluido</p>}
       </div>
