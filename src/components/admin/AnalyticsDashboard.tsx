@@ -64,7 +64,7 @@ export default function AnalyticsDashboard({
       return !isNaN(d.getTime()) && d.getFullYear() === year && d.getMonth() === month;
     }).length;
     const avg = count ? Math.round(total / count) : 0;
-    return { days, total, count, avg, chatCount, typeTotals, payTotals };
+    return { days, total, count, avg, chatCount, typeTotals, payTotals, monthProducts };
   }, [orders, chatEvents, year, month, daysInMonth]);
 
   const maxDay = Math.max(1, ...data.days.map((d) => d.total));
@@ -75,6 +75,7 @@ export default function AnalyticsDashboard({
 
   const payEntries = Object.entries(data.payTotals).sort((a, c) => c[1] - a[1]);
   const payMax = Math.max(1, ...payEntries.map(([, n]) => n));
+  const topMonthProducts = [...data.monthProducts.entries()].sort((a, c) => c[1] - a[1]).slice(0, 8);
 
   // Last 12 months aggregated from all orders (real data)
   const monthlyData = useMemo(() => {
@@ -208,6 +209,29 @@ export default function AnalyticsDashboard({
               );
             })}
           </ul>
+
+          <p className="mt-4 text-xs font-semibold text-neutral-400">PRODUCTOS MÁS VENDIDOS</p>
+          {topMonthProducts.length === 0 ? (
+            <p className="mt-1 text-sm text-neutral-400">Sin datos.</p>
+          ) : (
+            <ol className="mt-1 space-y-2">
+              {topMonthProducts.map(([name, qty], i) => {
+                const maxQty = topMonthProducts[0][1];
+                const pct = Math.round((qty / maxQty) * 100);
+                return (
+                  <li key={name}>
+                    <div className="flex justify-between text-sm">
+                      <span className="truncate max-w-[70%]"><span className="text-neutral-400">{i + 1}.</span> {name}</span>
+                      <span className="font-semibold">{qty} uds.</span>
+                    </div>
+                    <div className="mt-1 h-2 rounded-full bg-neutral-100">
+                      <div className="h-2 rounded-full bg-[#E8552A] transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </div>
       </div>
 
