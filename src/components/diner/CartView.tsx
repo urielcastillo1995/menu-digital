@@ -31,10 +31,12 @@ interface Props {
   table?: string;
   hoursWeekly?: WeeklyHours;
   manualClosedDate?: string;
+  enabledOrderTypes?: OrderType[];
 }
 
 export default function CartView(props: Props) {
-  const { slug, baseCurrency, tipPresets, deliveryFee, table, hoursWeekly, manualClosedDate } = props;
+  const { slug, baseCurrency, tipPresets, deliveryFee, table, hoursWeekly, manualClosedDate, enabledOrderTypes } = props;
+  const activeTypes: OrderType[] = enabledOrderTypes?.length ? enabledOrderTypes : ["pickup", "delivery", "dine_in"];
   const [openNow, setOpenNow] = useState<boolean | null>(null);
   const [nextOpen, setNextOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -72,7 +74,11 @@ export default function CartView(props: Props) {
     }
   }
 
-  const [type, setType] = useState<OrderType>(table ? "dine_in" : "pickup");
+  const [type, setType] = useState<OrderType>(() => {
+    if (table) return "dine_in";
+    if (activeTypes.includes("pickup")) return "pickup";
+    return activeTypes[0] ?? "pickup";
+  });
   // Check for an existing pending dine_in reservation to block duplicates
   const [pendingReservationId, setPendingReservationId] = useState<string | null>(null);
   useEffect(() => {
@@ -524,12 +530,25 @@ export default function CartView(props: Props) {
 
       {/* Order type */}
       <div className="px-3">
-        <p className="mb-1 text-xs font-semibold text-neutral-500">{T.orderType}</p>
-        <div className="flex gap-2">
-          {typeBtn("dine_in", table ? T.dineIn : "Comer aquí", "🍴")}
-          {typeBtn("pickup", T.pickup, "🥡")}
-          {typeBtn("delivery", T.delivery, "🛵")}
-        </div>
+        {activeTypes.length === 1 ? (
+          <div className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700">
+            ℹ️{" "}
+            {activeTypes[0] === "delivery"
+              ? "Por el momento solo contamos con servicio a domicilio."
+              : activeTypes[0] === "pickup"
+              ? "Por el momento solo contamos con servicio para llevar."
+              : "Por el momento solo ofrecemos reservas en mesa."}
+          </div>
+        ) : (
+          <>
+            <p className="mb-1 text-xs font-semibold text-neutral-500">{T.orderType}</p>
+            <div className="flex gap-2">
+              {activeTypes.includes("dine_in") && typeBtn("dine_in", table ? T.dineIn : "Comer aquí", "🍴")}
+              {activeTypes.includes("pickup") && typeBtn("pickup", T.pickup, "🥡")}
+              {activeTypes.includes("delivery") && typeBtn("delivery", T.delivery, "🛵")}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Type-specific fields */}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { CurrencyCode, DayHours, Restaurant, WeeklyHours } from "@/lib/types";
+import type { CurrencyCode, DayHours, OrderType, Restaurant, WeeklyHours } from "@/lib/types";
 import { CURRENCIES } from "@/lib/currency";
 import { WEEKDAYS, WEEKDAY_LABELS, DEFAULT_HOURS } from "@/lib/hours";
 import MediaUploader from "./MediaUploader";
@@ -13,6 +13,13 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
   const todayISO = (() => { const d = new Date(); const mm = String(d.getMonth()+1).padStart(2,"0"); const dd = String(d.getDate()).padStart(2,"0"); return d.getFullYear()+"-"+mm+"-"+dd; })();
   const [manualClosed, setManualClosed] = useState(restaurant.brand.manualClosedDate === todayISO);
   const [savingClose, setSavingClose] = useState(false);
+  const ALL_ORDER_TYPES: OrderType[] = ["pickup", "delivery", "dine_in"];
+  const ORDER_TYPE_LABELS: Record<OrderType, string> = { pickup: "Para llevar 🥡", delivery: "A domicilio 🛵", dine_in: "Reserva en mesa 🍴" };
+  const [enabledOrderTypes, setEnabledOrderTypes] = useState<OrderType[]>(restaurant.brand.enabledOrderTypes ?? ["pickup", "delivery", "dine_in"]);
+  function toggleOrderType(t: OrderType) {
+    setEnabledOrderTypes((prev) => { const next = prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]; return next.length ? next : prev; });
+    setSaved(false);
+  }
   const [promos, setPromos] = useState<string[]>(() => [...(restaurant.brand.promos ?? []), "", "", ""].slice(0, 3));
   const setPromoAt = (i: number, url: string) => { setPromos((cur) => cur.map((p, idx) => (idx === i ? url : p))); setSaved(false); };
   const [form, setForm] = useState({
@@ -107,6 +114,7 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
             mpPublicKey: form.mpPublicKey.trim() || undefined,
             stripePublicKey: form.stripePublicKey.trim() || undefined,
             promos: promos.filter(Boolean),
+            enabledOrderTypes,
           },
         }),
       });
@@ -235,6 +243,20 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
             {savingClose ? "…" : manualClosed ? "Reabrir" : "Cerrar hoy"}
           </button>
         </div>
+      </div>
+
+      {/* Tipos de pedido disponibles en el menú */}
+      <div className="rounded-2xl bg-white p-5 shadow-sm">
+        <h2 className="mb-1 text-sm font-bold text-neutral-700">🛒 Tipos de pedido</h2>
+        <p className="mb-3 text-xs text-neutral-400">Elige qué opciones verá el cliente al ordenar. Debe haber al menos una activa.</p>
+        <div className="space-y-2">
+          {ALL_ORDER_TYPES.map((t) => (
+            <PayToggle key={t} label={ORDER_TYPE_LABELS[t]} on={enabledOrderTypes.includes(t)} onToggle={() => toggleOrderType(t)} />
+          ))}
+        </div>
+        {enabledOrderTypes.length === 1 && (
+          <p className="mt-2 text-[11px] text-blue-600">ℹ️ Solo hay un tipo activo. El cliente verá directamente ese formulario con un aviso.</p>
+        )}
       </div>
 
       {/* Métodos de pago habilitados */}

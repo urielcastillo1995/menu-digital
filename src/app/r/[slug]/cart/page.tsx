@@ -32,6 +32,7 @@ export default async function CartPage({
       table={mesa}
       hoursWeekly={restaurant.brand.hoursWeekly}
       manualClosedDate={restaurant.brand.manualClosedDate}
+      enabledOrderTypes={restaurant.brand.enabledOrderTypes}
     />
   );
 }
