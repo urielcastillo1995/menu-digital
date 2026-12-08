@@ -5,7 +5,7 @@ import { formatMoney } from "@/lib/currency";
 import { waLink, orderCode } from "@/lib/whatsapp";
 import type { Order, PaymentMethod, OrderType } from "@/lib/types";
 
-const TYPE_LABEL: Record<OrderType, string> = { dine_in: "🍴 Comer aquí", pickup: "🥡 Para llevar", delivery: "🛵 A domicilio" };
+const TYPE_LABEL: Record<OrderType, string> = { dine_in: "🍴 Comer aquí", pickup: "🥡 Para llevar", delivery: "🛵 A domicilio", walk_in: "🛒 Venta caja" };
 const PAY_LABEL: Record<PaymentMethod, string> = { card: "💳 Tarjeta", transfer: "🏦 Transferencia", cash: "💵 Efectivo", cod: "💵 Efectivo contra entrega" };
 
 interface TableInfo { id: string; label: string; mesa: string; occupied: boolean }

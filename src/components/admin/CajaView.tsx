@@ -7,6 +7,7 @@ import type { CurrencyCode } from "@/lib/types";
 import PendingOrders from "./PendingOrders";
 import FulfillmentPanel from "./FulfillmentPanel";
 import DaySales from "./DaySales";
+import QuickSaleModal from "./QuickSaleModal";
 
 function isReservationLate(arrivalTime: string | null | undefined): boolean {
   if (!arrivalTime) return false;
@@ -28,13 +29,15 @@ interface Bill {
   restaurant: { name: string; phone: string | null; slug: string; currency: CurrencyCode };
 }
 
-export default function CajaView({ restaurantName, slug }: { restaurantName?: string; slug?: string }) {
+export default function CajaView({ restaurantName, slug, currency = "MXN" }: { restaurantName?: string; slug?: string; currency?: import("@/lib/types").CurrencyCode }) {
   const [rows, setRows] = useState<TableRow[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [bill, setBill] = useState<Bill | null>(null);
   const [loadingBill, setLoadingBill] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [showQuickSale, setShowQuickSale] = useState(false);
+  const [daySalesKey, setDaySalesKey] = useState(0);
 
   const loadList = useCallback(async () => {
     try {
@@ -109,9 +112,22 @@ export default function CajaView({ restaurantName, slug }: { restaurantName?: st
 
   return (
     <>
-    <div className="mb-3 flex justify-end">
-      <DaySales />
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <button
+        onClick={() => setShowQuickSale(true)}
+        className="rounded-xl bg-[#E8552A] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#d14a24]"
+      >
+        🛒 Venta rápida
+      </button>
+      <DaySales key={daySalesKey} />
     </div>
+    {showQuickSale && (
+      <QuickSaleModal
+        currency={currency}
+        onClose={() => setShowQuickSale(false)}
+        onSold={() => setDaySalesKey((k) => k + 1)}
+      />
+    )}
     <PendingOrders restaurantName={restaurantName} />
     <div className="mb-4">
       <FulfillmentPanel restaurantName={restaurantName} slug={slug} />

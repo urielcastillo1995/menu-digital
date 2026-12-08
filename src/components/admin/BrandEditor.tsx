@@ -14,7 +14,7 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
   const [manualClosed, setManualClosed] = useState(restaurant.brand.manualClosedDate === todayISO);
   const [savingClose, setSavingClose] = useState(false);
   const ALL_ORDER_TYPES: OrderType[] = ["pickup", "delivery", "dine_in"];
-  const ORDER_TYPE_LABELS: Record<OrderType, string> = { pickup: "Para llevar 🥡", delivery: "A domicilio 🛵", dine_in: "Reserva en mesa 🍴" };
+  const ORDER_TYPE_LABELS: Record<OrderType, string> = { pickup: "Para llevar 🥡", delivery: "A domicilio 🛵", dine_in: "Reserva en mesa 🍴", walk_in: "Venta en caja 🛒" };
   const [enabledOrderTypes, setEnabledOrderTypes] = useState<OrderType[]>(restaurant.brand.enabledOrderTypes ?? ["pickup", "delivery", "dine_in"]);
   function toggleOrderType(t: OrderType) {
     setEnabledOrderTypes((prev) => { const next = prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]; return next.length ? next : prev; });

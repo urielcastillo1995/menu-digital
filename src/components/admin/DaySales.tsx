@@ -4,7 +4,7 @@ import { useState } from "react";
 import { formatMoney } from "@/lib/currency";
 import type { Order, OrderType, PaymentMethod } from "@/lib/types";
 
-const TYPE_LABEL: Record<OrderType, string> = { dine_in: "🍴 Mesa", pickup: "🥡 Para llevar", delivery: "🛵 Domicilio" };
+const TYPE_LABEL: Record<OrderType, string> = { dine_in: "🍴 Mesa", pickup: "🥡 Para llevar", delivery: "🛵 Domicilio", walk_in: "🛒 Venta caja" };
 const PAY_LABEL: Record<PaymentMethod, string> = { card: "💳 Tarjeta", transfer: "🏦 Transferencia", cash: "💵 Efectivo", cod: "💵 Efectivo c/entrega" };
 
 function code(id: string) { return id.replace(/^o_/, "").toUpperCase(); }

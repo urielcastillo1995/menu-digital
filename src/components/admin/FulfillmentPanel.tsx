@@ -12,6 +12,7 @@ const TYPE_LABEL: Record<OrderType, string> = {
   delivery: "🛵 Domicilio",
   pickup: "🥡 Para llevar",
   dine_in: "",
+  walk_in: "🛒 Venta caja",
 };
 
 const PAY_LABEL: Record<PaymentMethod, string> = {

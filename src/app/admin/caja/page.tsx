@@ -12,7 +12,7 @@ export default async function CajaPage() {
     <AdminShell role={session.role} permissions={session.permissions} name={session.name} restaurantName={r.name} slug={r.slug} active="/admin/caja">
       <h1 className="mb-1 text-2xl font-bold">Caja</h1>
       <p className="mb-4 text-sm text-neutral-500">Consulta la cuenta de cada mesa, imprime el ticket del cliente y libera la mesa al cobrar.</p>
-      <CajaView restaurantName={r.name} slug={r.slug} />
+      <CajaView restaurantName={r.name} slug={r.slug} currency={r.baseCurrency} />
     </AdminShell>
   );
 }
