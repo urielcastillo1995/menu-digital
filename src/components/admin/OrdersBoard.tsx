@@ -13,12 +13,12 @@ const COLUMNS: { status: OrderStatus; label: string; color: string }[] = [
 
 const NEXT: Record<OrderStatus, OrderStatus | null> = {
   pending_confirmation: null, received: "preparing", preparing: "ready", ready: null,
-  delivered: null, canceled: null,
+  dispatched: null, delivered: null, canceled: null,
 };
 
 const PREV: Record<OrderStatus, OrderStatus | null> = {
   pending_confirmation: null, received: null, preparing: "received", ready: "preparing",
-  delivered: "ready", canceled: null,
+  dispatched: null, delivered: null, canceled: null,
 };
 
 const TYPE_ICON: Record<string, string> = { dine_in: "🍽️", pickup: "🥡", delivery: "🛵" };
