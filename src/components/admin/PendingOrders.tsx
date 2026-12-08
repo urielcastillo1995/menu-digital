@@ -66,7 +66,7 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
       if (r === null) return;
       reason = r.trim() || undefined;
     }
-    // For delivery/pickup: ask for ETA before confirming (unless already provided).
+    // For delivery/pickup: ask for ETA before confirming (only on the first call, before the picker is shown).
     if (status === "received" && (o.type === "delivery" || o.type === "pickup") && etaNote === undefined) {
       setEtaInput(o.type === "delivery" ? "30" : "");
       setEtaPicker(o);
@@ -235,11 +235,13 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
               </div>
             )}
             <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => { setEtaPicker(null); setEtaInput(""); }} className="flex-1 rounded-xl border border-neutral-200 py-2.5 text-sm font-semibold text-neutral-500">
-                Sin ETA
-              </button>
               <button type="button" disabled={busy === etaPicker.id}
-                onClick={() => act(etaPicker, "received", etaInput.trim() || "—")}
+                onClick={() => act(etaPicker, "received", "")}
+                className="flex-1 rounded-xl border border-neutral-200 py-2.5 text-sm font-semibold text-neutral-500 disabled:opacity-50">
+                {busy === etaPicker.id ? "…" : "Sin ETA"}
+              </button>
+              <button type="button" disabled={busy === etaPicker.id || !etaInput.trim()}
+                onClick={() => act(etaPicker, "received", etaInput.trim())}
                 className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white disabled:opacity-50">
                 {busy === etaPicker.id ? "…" : "✓ Confirmar"}
               </button>
