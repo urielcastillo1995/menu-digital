@@ -718,10 +718,14 @@ export async function updateOrderStatus(id: string, status: OrderStatus, reason?
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
     if (admin) {
-      const patch: Record<string, unknown> = { status };
-      if (status === "canceled" && reason) patch.cancel_reason = reason;
-      if (etaNote !== undefined) patch.eta_note = etaNote;
-      await admin.from("orders").update(patch).eq("id", id);
+      // Status update always runs first so it's never blocked by optional columns.
+      const statusPatch: Record<string, unknown> = { status };
+      if (status === "canceled" && reason) statusPatch.cancel_reason = reason;
+      await admin.from("orders").update(statusPatch).eq("id", id);
+      // eta_note is optional — if the column doesn't exist yet the error is silent.
+      if (etaNote) {
+        await admin.from("orders").update({ eta_note: etaNote }).eq("id", id);
+      }
     }
   }
 }
