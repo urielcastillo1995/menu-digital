@@ -8,8 +8,8 @@ export async function PATCH(req: NextRequest) {
   if (!session || session.restaurantId === null) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  const { id, status, reason } = (await req.json()) as { id: string; status: OrderStatus; reason?: string };
-  await updateOrderStatus(id, status, reason);
+  const { id, status, reason, etaNote } = (await req.json()) as { id: string; status: OrderStatus; reason?: string; etaNote?: string };
+  await updateOrderStatus(id, status, reason, etaNote);
   return NextResponse.json({ ok: true });
 }
 

@@ -220,6 +220,7 @@ export interface Order {
   paymentStatus: PaymentStatus;
   processor: PaymentProcessor;
   cancelReason?: string; // reason shown to the diner when Caja rejects the order
+  etaNote?: string; // ETA set by caja at confirmation: "30 min" for delivery, "3:00 PM" for pickup
   createdAt: string;
 }
 

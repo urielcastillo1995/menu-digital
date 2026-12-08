@@ -82,7 +82,7 @@ export default function CartView(props: Props) {
   });
   // Check for any existing pending order to block duplicates across all types
   const [pendingReservationId, setPendingReservationId] = useState<string | null>(null);
-  const [pendingOrder, setPendingOrder] = useState<{ id: string; type: string } | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<{ id: string; type: string; status: string } | null>(null);
   // "add-to" mode: the customer chose to append items to a pending order
   const [addToOrderId, setAddToOrderId] = useState<string | null>(null);
   useEffect(() => {
@@ -90,11 +90,12 @@ export default function CartView(props: Props) {
     if (addTo) { setAddToOrderId(addTo); return; } // in add-to mode, skip block check
     const stored = (() => { try { return localStorage.getItem(`salur:order:${slug}`); } catch { return null; } })();
     if (!stored) return;
+    const BLOCK_STATUSES = ["pending_confirmation", "received", "preparing", "ready"];
     fetch(`/api/orders/${stored}`).then((r) => r.json()).then((data) => {
       const o = data?.order;
-      if (!o || o.status !== "pending_confirmation") return;
+      if (!o || !BLOCK_STATUSES.includes(o.status)) return;
       if (o.type === "dine_in") setPendingReservationId(o.id);
-      setPendingOrder({ id: o.id, type: o.type });
+      setPendingOrder({ id: o.id, type: o.type, status: o.status });
     }).catch(() => {});
   }, [slug]);
   const [tip, setTip] = useState<number>(tipPresets.includes(10) ? 10 : tipPresets[1] ?? 0);
@@ -509,42 +510,60 @@ export default function CartView(props: Props) {
     );
   }
 
-  // Block new orders while any order (delivery, pickup, dine_in) is pending confirmation
+  // Block new orders while any order is active (pending → received → preparing → ready)
   if (!table && pendingOrder) {
     const typeLabel: Record<string, string> = { delivery: "a domicilio", pickup: "para llevar", dine_in: "en mesa" };
     const code = pendingOrder.id.replace(/^o_/, "").toUpperCase();
+    const isActive = pendingOrder.status !== "pending_confirmation";
+    const canAdd = pendingOrder.status === "pending_confirmation" || pendingOrder.status === "received" || pendingOrder.status === "preparing";
+    const isReadyDelivery = pendingOrder.status === "ready" && pendingOrder.type === "delivery";
+    const isReadyPickup = pendingOrder.status === "ready" && pendingOrder.type === "pickup";
+
+    const icon = isReadyDelivery ? "🛵" : isReadyPickup ? "✅" : isActive ? "👨‍🍳" : "⏳";
+    const title = isReadyDelivery ? "¡Tu pedido va en camino!"
+      : isReadyPickup ? "¡Tu pedido está listo para recoger!"
+      : isActive ? "Tu pedido se está preparando"
+      : "Pedido en espera";
+    const bodyText = isReadyDelivery
+      ? `Tu pedido${typeLabel[pendingOrder.type] ? ` ${typeLabel[pendingOrder.type]}` : ""} #${code} ya está en camino. Espera la entrega para hacer otro pedido.`
+      : isReadyPickup
+      ? `Tu pedido #${code} está listo. Pasa a recogerlo. Podrás hacer otro pedido una vez que lo recojas.`
+      : isActive
+      ? `Tu pedido${typeLabel[pendingOrder.type] ? ` ${typeLabel[pendingOrder.type]}` : ""} #${code} está siendo preparado. Espera a recibirlo para hacer otro pedido.`
+      : `Tu pedido${typeLabel[pendingOrder.type] ? ` ${typeLabel[pendingOrder.type]}` : ""} #${code} está pendiente de confirmación por el restaurante.`;
+    const bg = isReadyDelivery ? "bg-blue-50 border-blue-200" : isReadyPickup || isActive ? "bg-emerald-50 border-emerald-200" : "bg-amber-50 border-amber-200";
+    const titleColor = isReadyDelivery ? "text-blue-900" : isReadyPickup || isActive ? "text-emerald-900" : "text-amber-900";
+    const bodyColor = isReadyDelivery ? "text-blue-800" : isReadyPickup || isActive ? "text-emerald-800" : "text-amber-800";
+    const linkColor = isReadyDelivery ? "text-blue-700" : isReadyPickup || isActive ? "text-emerald-700" : "text-amber-700";
+    const addBtnClass = isActive ? "bg-emerald-600" : "bg-amber-600";
+
     return (
       <div className="mx-auto grid min-h-screen max-w-md place-items-center p-6 text-center">
-        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-8">
-          <p className="text-5xl">⏳</p>
-          <p className="mt-4 text-lg font-bold text-amber-900">Pedido en espera</p>
-          <p className="mt-2 text-sm text-amber-800">
-            Tu pedido{typeLabel[pendingOrder.type] ? ` ${typeLabel[pendingOrder.type]}` : ""} <span className="font-semibold">#{code}</span> está pendiente de confirmación por el restaurante.
-          </p>
-          <p className="mt-2 text-sm text-amber-700">
-            Solo puedes hacer un nuevo pedido cuando este sea confirmado o rechazado.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              try { localStorage.setItem(`salur:adding:${slug}`, pendingOrder.id); } catch { /* ignore */ }
-              setAddToOrderId(pendingOrder.id);
-              setPendingOrder(null);
-            }}
-            className="mt-5 block w-full rounded-2xl bg-amber-600 py-3 text-sm font-bold text-white"
-          >
-            ➕ Agregar algo más a este pedido
-          </button>
+        <div className={`rounded-3xl border p-8 ${bg}`}>
+          <p className="text-5xl">{icon}</p>
+          <p className={`mt-4 text-lg font-bold ${titleColor}`}>{title}</p>
+          <p className={`mt-2 text-sm ${bodyColor}`}>{bodyText}</p>
+          {canAdd && (
+            <button
+              type="button"
+              onClick={() => {
+                try { localStorage.setItem(`salur:adding:${slug}`, pendingOrder.id); } catch { /* ignore */ }
+                setAddToOrderId(pendingOrder.id);
+                setPendingOrder(null);
+              }}
+              className={`mt-5 block w-full rounded-2xl py-3 text-sm font-bold text-white ${addBtnClass}`}
+            >
+              ➕ Agregar algo más a este pedido
+            </button>
+          )}
           <Link
             href={`/r/${slug}/order/${pendingOrder.id}`}
-            className="mt-2 block rounded-2xl border border-amber-300 py-3 text-sm font-semibold text-amber-800"
+            className={`mt-2 block rounded-2xl border py-3 text-sm font-semibold ${linkColor}`}
+            style={{ borderColor: "currentColor" }}
           >
             Ver estado de mi pedido →
           </Link>
-          <Link
-            href={`/r/${slug}`}
-            className="mt-3 block text-xs text-amber-700 underline"
-          >
+          <Link href={`/r/${slug}`} className={`mt-3 block text-xs underline ${linkColor}`}>
             Volver al menú
           </Link>
         </div>

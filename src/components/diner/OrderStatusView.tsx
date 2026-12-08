@@ -89,8 +89,11 @@ export default function OrderStatusView({
 
   const stepLabel: Record<OrderStatus, string> = {
     pending_confirmation: "⏳ Pendiente de confirmación",
-    received: T.statusReceived, preparing: T.statusPreparing, ready: T.statusReady,
-    delivered: T.statusDelivered, canceled: "✕",
+    received: T.statusReceived,
+    preparing: T.statusPreparing,
+    ready: order.type === "delivery" ? "🛵 En camino" : order.type === "pickup" ? "✅ Listo para recoger" : T.statusReady,
+    delivered: T.statusDelivered,
+    canceled: "✕",
   };
   const pending = order.status === "pending_confirmation";
   const rejected = order.status === "canceled";
@@ -140,6 +143,35 @@ export default function OrderStatusView({
         {pending && !(order.type === "dine_in" && order.tableLabel) && (
           <div className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
             ⏳ Tu pedido está <b>pendiente de confirmación</b>. El restaurante lo revisará{order.customerPhone ? " y puede llamarte" : ""} antes de prepararlo. Te avisaremos aquí cuando empiece.
+          </div>
+        )}
+
+        {/* ETA box — shown once the restaurant confirms and sets an ETA */}
+        {!pending && order.etaNote && order.type === "delivery" && (
+          <div className="mt-4 rounded-2xl bg-blue-50 px-4 py-3 text-center">
+            <p className="text-sm font-bold text-blue-800">🛵 Tiempo estimado de entrega</p>
+            <p className="mt-0.5 text-2xl font-extrabold text-blue-700">{order.etaNote} min</p>
+          </div>
+        )}
+        {!pending && order.etaNote && order.type === "pickup" && (
+          <div className="mt-4 rounded-2xl bg-emerald-50 px-4 py-3 text-center">
+            <p className="text-sm font-bold text-emerald-800">🥡 Hora aproximada de recogida</p>
+            <p className="mt-0.5 text-2xl font-extrabold text-emerald-700">{order.etaNote}</p>
+          </div>
+        )}
+
+        {/* "En camino" highlight when ready for delivery */}
+        {order.status === "ready" && order.type === "delivery" && (
+          <div className="mt-4 rounded-2xl bg-blue-100 px-4 py-3 text-center">
+            <p className="text-base font-bold text-blue-800">🛵 ¡Tu pedido va en camino!</p>
+            <p className="mt-0.5 text-xs text-blue-700">El repartidor ya salió hacia tu dirección.</p>
+          </div>
+        )}
+        {/* "Listo para recoger" highlight when ready for pickup */}
+        {order.status === "ready" && order.type === "pickup" && (
+          <div className="mt-4 rounded-2xl bg-emerald-100 px-4 py-3 text-center">
+            <p className="text-base font-bold text-emerald-800">✅ ¡Tu pedido está listo!</p>
+            <p className="mt-0.5 text-xs text-emerald-700">Pasa a recogerlo cuando gustes.</p>
           </div>
         )}
 

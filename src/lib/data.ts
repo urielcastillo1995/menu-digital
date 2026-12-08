@@ -650,7 +650,8 @@ export async function getOrders(restaurantId: string): Promise<Order[]> {
         deliveryMapsUrl: o.delivery_maps_url ?? undefined,
         customerName: o.customer_name, customerPhone: o.customer_phone,
         paymentMethod: o.payment_method, paymentStatus: o.payment_status,
-        processor: o.processor, cancelReason: o.cancel_reason ?? undefined, createdAt: o.created_at,
+        processor: o.processor, cancelReason: o.cancel_reason ?? undefined,
+        etaNote: o.eta_note ?? undefined, createdAt: o.created_at,
       }));
       /* eslint-enable @typescript-eslint/no-explicit-any */
     }
@@ -676,7 +677,8 @@ export async function getOrder(id: string): Promise<Order | null> {
           deliveryAddress: r.delivery_address, deliveryMapsUrl: r.delivery_maps_url ?? undefined,
           customerName: r.customer_name, customerPhone: r.customer_phone,
           paymentMethod: r.payment_method, paymentStatus: r.payment_status,
-          processor: r.processor, cancelReason: r.cancel_reason ?? undefined, createdAt: r.created_at,
+          processor: r.processor, cancelReason: r.cancel_reason ?? undefined,
+          etaNote: r.eta_note ?? undefined, createdAt: r.created_at,
         };
       }
       /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -706,14 +708,19 @@ export async function createOrder(order: Order): Promise<Order> {
   return order;
 }
 
-export async function updateOrderStatus(id: string, status: OrderStatus, reason?: string): Promise<void> {
+export async function updateOrderStatus(id: string, status: OrderStatus, reason?: string, etaNote?: string): Promise<void> {
   const o = store().orders.find((x) => x.id === id);
-  if (o) { o.status = status; if (status === "canceled" && reason) o.cancelReason = reason; }
+  if (o) {
+    o.status = status;
+    if (status === "canceled" && reason) o.cancelReason = reason;
+    if (etaNote !== undefined) o.etaNote = etaNote;
+  }
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
     if (admin) {
       const patch: Record<string, unknown> = { status };
       if (status === "canceled" && reason) patch.cancel_reason = reason;
+      if (etaNote !== undefined) patch.eta_note = etaNote;
       await admin.from("orders").update(patch).eq("id", id);
     }
   }

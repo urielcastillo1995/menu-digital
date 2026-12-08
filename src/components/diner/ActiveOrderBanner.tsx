@@ -49,6 +49,7 @@ export default function ActiveOrderBanner({ slug }: { slug: string }) {
   const href = `/r/${slug}/order/${order.id}`;
 
   let bg = "bg-amber-50", text = "text-amber-800", msg = "";
+  const eta = order.etaNote;
   if (order.status === "canceled") {
     bg = "bg-red-50"; text = "text-red-700";
     msg = `❌ Tu pedido #${code} fue rechazado${order.cancelReason ? ` · ${order.cancelReason}` : ""}`;
@@ -58,9 +59,18 @@ export default function ActiveOrderBanner({ slug }: { slug: string }) {
   } else if (order.type === "dine_in" && order.tableLabel) {
     bg = "bg-emerald-50"; text = "text-emerald-800";
     msg = `🍽️ ¡Te asignaron ${order.tableLabel}!`;
+  } else if (order.status === "ready" && order.type === "delivery") {
+    bg = "bg-blue-50"; text = "text-blue-800";
+    msg = `🛵 ¡Tu pedido #${code} va en camino!${eta ? ` · Llega en ${eta} min` : ""}`;
+  } else if (order.status === "ready" && order.type === "pickup") {
+    bg = "bg-emerald-50"; text = "text-emerald-800";
+    msg = `✅ ¡Tu pedido #${code} está listo para recoger!${eta ? ` · Desde las ${eta}` : ""}`;
+  } else if (order.status === "preparing") {
+    bg = "bg-emerald-50"; text = "text-emerald-800";
+    msg = `👨‍🍳 Preparando tu pedido #${code}${eta && order.type === "delivery" ? ` · Llega en ~${eta} min` : eta && order.type === "pickup" ? ` · Listo a las ${eta}` : ""}`;
   } else {
     bg = "bg-emerald-50"; text = "text-emerald-800";
-    msg = `✅ Tu pedido #${code} fue confirmado`;
+    msg = `✅ Tu pedido #${code} fue confirmado${eta && order.type === "delivery" ? ` · Llega en ~${eta} min` : eta && order.type === "pickup" ? ` · Listo a las ${eta}` : ""}`;
   }
 
   return (

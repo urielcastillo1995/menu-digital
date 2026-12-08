@@ -98,7 +98,14 @@ export default function OrdersBoard({
                     </div>
                   </div>
                   {o.tableLabel && <p className="text-xs text-[#E8552A]">{o.tableLabel}</p>}
+                  {o.customerName && <p className="text-xs font-semibold text-neutral-700">{o.customerName}</p>}
+                  {o.customerPhone && <p className="text-xs text-neutral-500">📞 <a href={`tel:${o.customerPhone}`} className="underline">{o.customerPhone}</a></p>}
                   {o.deliveryAddress && <p className="text-xs text-neutral-500">📍 {o.deliveryAddress}</p>}
+                  {o.etaNote && (
+                    <p className="mt-0.5 text-xs font-semibold text-emerald-700">
+                      {o.type === "delivery" ? `🛵 Llega en ${o.etaNote} min` : `✅ Listo a las ${o.etaNote}`}
+                    </p>
+                  )}
                   <ul className="mt-1 text-xs text-neutral-600">
                     {o.items.map((i, idx) => (
                       <li key={idx}>{i.qty}× {i.name}{i.notes ? ` · ${i.notes}` : ""}</li>
@@ -124,9 +131,15 @@ export default function OrdersBoard({
                       {NEXT[o.status] && (
                         <button
                           onClick={() => move(o, NEXT[o.status])}
-                          className="flex-1 rounded-lg bg-[#E8552A] py-1.5 text-xs font-semibold text-white"
+                          className={`flex-1 rounded-lg py-1.5 text-xs font-semibold text-white ${
+                            NEXT[o.status] === "ready" && o.type === "delivery" ? "bg-blue-600" :
+                            NEXT[o.status] === "ready" && o.type === "pickup" ? "bg-emerald-600" :
+                            "bg-[#E8552A]"
+                          }`}
                         >
-                          → {COLUMNS.find((c) => c.status === NEXT[o.status])?.label}
+                          {NEXT[o.status] === "ready" && o.type === "delivery" ? "🛵 En camino" :
+                           NEXT[o.status] === "ready" && o.type === "pickup" ? "✅ Listo para recoger" :
+                           `→ ${COLUMNS.find((c) => c.status === NEXT[o.status])?.label}`}
                         </button>
                       )}
                     </div>

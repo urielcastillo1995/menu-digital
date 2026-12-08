@@ -16,6 +16,8 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
   const [picker, setPicker] = useState<Order | null>(null);
   const [tables, setTables] = useState<TableInfo[]>([]);
   const [selected, setSelected] = useState<TableInfo | null>(null);
+  const [etaPicker, setEtaPicker] = useState<Order | null>(null); // order awaiting ETA input
+  const [etaInput, setEtaInput] = useState("");
   const prevCount = useRef(0);
   const audioRef = useRef<AudioContext | null>(null);
 
@@ -57,23 +59,31 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
     return () => clearInterval(t);
   }, [load]);
 
-  async function act(o: Order, status: "received" | "canceled") {
+  async function act(o: Order, status: "received" | "canceled", etaNote?: string) {
     let reason: string | undefined;
     if (status === "canceled") {
       const r = prompt(`¿Rechazar el pedido de ${o.customerName || "cliente"}?\nEscribe el motivo (lo verá el cliente):`, "");
-      if (r === null) return; // cancelled the prompt
+      if (r === null) return;
       reason = r.trim() || undefined;
+    }
+    // For delivery/pickup: ask for ETA before confirming (unless already provided).
+    if (status === "received" && (o.type === "delivery" || o.type === "pickup") && etaNote === undefined) {
+      setEtaInput(o.type === "delivery" ? "30" : "");
+      setEtaPicker(o);
+      return;
     }
     setBusy(o.id);
     try {
       await fetch("/api/admin/orders", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: o.id, status, reason }),
+        body: JSON.stringify({ id: o.id, status, reason, etaNote: etaNote || undefined }),
       });
       setOrders((cur) => cur.filter((x) => x.id !== o.id));
       prevCount.current = Math.max(0, prevCount.current - 1);
     } finally {
       setBusy(null);
+      setEtaPicker(null);
+      setEtaInput("");
     }
   }
 
@@ -189,6 +199,54 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
           );
         })}
       </div>
+
+      {/* ETA picker for delivery / pickup confirmation */}
+      {etaPicker && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setEtaPicker(null)}>
+          <div className="w-full max-w-md rounded-t-3xl bg-white p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="text-base font-bold">
+                {etaPicker.type === "delivery" ? "🛵 Tiempo estimado de entrega" : "✅ Hora de recogida aproximada"}
+              </h3>
+              <button onClick={() => setEtaPicker(null)} className="text-neutral-400">✕</button>
+            </div>
+            <p className="mb-3 text-xs text-neutral-500">
+              {etaPicker.type === "delivery"
+                ? "El cliente verá esto en su pantalla de seguimiento."
+                : "El cliente verá cuándo puede pasar a recoger."}
+            </p>
+            {etaPicker.type === "delivery" ? (
+              <div>
+                <p className="mb-2 text-xs font-semibold text-neutral-500">MINUTOS APROXIMADOS</p>
+                <div className="mb-3 flex gap-2">
+                  {["15", "20", "30", "45", "60"].map((v) => (
+                    <button key={v} type="button" onClick={() => setEtaInput(v)}
+                      className={`flex-1 rounded-xl border py-2 text-sm font-semibold ${etaInput === v ? "border-[#E8552A] bg-[#E8552A]/10 text-[#E8552A]" : "border-neutral-200 text-neutral-600"}`}>
+                      {v}
+                    </button>
+                  ))}
+                </div>
+                <input value={etaInput} onChange={(e) => setEtaInput(e.target.value)} placeholder="Otro (ej. 25)" className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
+              </div>
+            ) : (
+              <div>
+                <p className="mb-2 text-xs font-semibold text-neutral-500">HORA DE RECOGIDA</p>
+                <input type="time" value={etaInput} onChange={(e) => setEtaInput(e.target.value)} className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
+              </div>
+            )}
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={() => { setEtaPicker(null); setEtaInput(""); }} className="flex-1 rounded-xl border border-neutral-200 py-2.5 text-sm font-semibold text-neutral-500">
+                Sin ETA
+              </button>
+              <button type="button" disabled={busy === etaPicker.id}
+                onClick={() => act(etaPicker, "received", etaInput.trim() || "—")}
+                className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+                {busy === etaPicker.id ? "…" : "✓ Confirmar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Table picker for a "comer aquí" reservation */}
       {picker && (
