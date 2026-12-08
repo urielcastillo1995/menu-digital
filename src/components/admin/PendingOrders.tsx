@@ -319,7 +319,7 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
               <button type="button" disabled={busy === etaPicker.id}
                 onClick={() => act(etaPicker, "received", "")}
                 className="flex-1 rounded-xl border border-neutral-200 py-2.5 text-sm font-semibold text-neutral-500 disabled:opacity-50">
-                {busy === etaPicker.id ? "…" : "Sin ETA"}
+                {busy === etaPicker.id ? "…" : "Confirmar sin tiempo"}
               </button>
               <button type="button" disabled={busy === etaPicker.id || !etaInput.trim()}
                 onClick={() => act(etaPicker, "received", etaInput.trim())}
