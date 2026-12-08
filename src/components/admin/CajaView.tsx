@@ -7,6 +7,16 @@ import type { CurrencyCode } from "@/lib/types";
 import PendingOrders from "./PendingOrders";
 import DaySales from "./DaySales";
 
+function isReservationLate(arrivalTime: string | null | undefined): boolean {
+  if (!arrivalTime) return false;
+  const [h, m] = arrivalTime.split(":").map(Number);
+  if (isNaN(h) || isNaN(m)) return false;
+  const deadline = new Date();
+  deadline.setHours(h, m, 0, 0);
+  deadline.setMinutes(deadline.getMinutes() + 10);
+  return Date.now() > deadline.getTime();
+}
+
 interface TableRow { id: string; label: string; mesa: string; partySize: number; status: string; arrivalTime?: string | null; people: number; rounds: number; hasItems: boolean; }
 interface BillLine { name: string; qty: number; unitPrice: number; notes?: string; }
 interface BillPerson { eater: string; subtotal: number; lines: BillLine[]; }
@@ -109,22 +119,50 @@ export default function CajaView({ restaurantName }: { restaurantName?: string }
           <h2 className="text-sm font-bold text-neutral-700">Mesas ocupadas</h2>
           <button onClick={loadList} className="text-xs text-neutral-400 hover:text-neutral-700" title="Actualizar">↻</button>
         </div>
+
+        {/* Late reservation alert banner */}
+        {rows.filter((r) => r.status === "reserved" && isReservationLate(r.arrivalTime)).map((r) => (
+          <div key={r.id} className="mb-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+            <span className="font-bold">⚠️ {r.label}</span> — La reserva pasó los 10 min de tolerancia ({r.arrivalTime}). Puedes liberar la mesa.
+          </div>
+        ))}
+
         {loadingList && <p className="p-3 text-sm text-neutral-400">Cargando…</p>}
         {!loadingList && rows.length === 0 && <p className="p-3 text-sm text-neutral-400">No hay mesas ocupadas ahora.</p>}
         <ul className="space-y-1">
-          {rows.map((r) => (
+          {rows.map((r) => {
+            const late = r.status === "reserved" && isReservationLate(r.arrivalTime);
+            return (
             <li key={r.id}>
               {r.status === "reserved" ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+                <div className={`rounded-xl border px-3 py-2 ${late ? "border-red-300 bg-red-50" : "border-amber-200 bg-amber-50"}`}>
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-semibold">{r.label}</span>
-                    <span className="text-xs text-amber-700">📌 Reservada</span>
+                    {late
+                      ? <span className="text-xs font-semibold text-red-700">⏰ Tolerancia vencida</span>
+                      : <span className="text-xs text-amber-700">📌 Reservada</span>
+                    }
                   </div>
-                  <p className="text-[11px] text-neutral-500">🕒 llega {r.arrivalTime || "—"} · 👥 {r.partySize}</p>
-                  <button onClick={() => seatTable(r.id)}
-                    className="mt-1.5 w-full rounded-lg bg-emerald-600 px-2 py-1.5 text-xs font-semibold text-white">
-                    🍽️ Sentar y enviar a cocina
-                  </button>
+                  <p className={`text-[11px] ${late ? "text-red-600" : "text-neutral-500"}`}>🕒 llega {r.arrivalTime || "—"} · 👥 {r.partySize}</p>
+                  <div className="mt-1.5 flex gap-1.5">
+                    <button onClick={() => seatTable(r.id)}
+                      className="flex-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-xs font-semibold text-white">
+                      🍽️ Sentar y enviar a cocina
+                    </button>
+                    {late && (
+                      <button onClick={async () => {
+                        if (!confirm(`¿Liberar ${r.label}? La reserva se cancelará por no llegar a tiempo.`)) return;
+                        await fetch("/api/admin/table-sessions", {
+                          method: "POST", headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ sessionId: r.id }),
+                        });
+                        loadList();
+                      }}
+                        className="rounded-lg border border-red-300 bg-white px-2 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
+                        🗑 Liberar
+                      </button>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <button onClick={() => openTable(r.id)}
@@ -138,7 +176,8 @@ export default function CajaView({ restaurantName }: { restaurantName?: string }
                 </button>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       </div>
 

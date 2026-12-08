@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Order, OrderStatus } from "@/lib/types";
 import { ui } from "@/lib/i18n";
@@ -25,6 +25,8 @@ export default function OrderStatusView({
   const [order, setOrder] = useState(initial);
   const [origin, setOrigin] = useState("");
   const [mePid, setMePid] = useState<string | null>(null); // the reserver's own participant in the table
+  const [lateNotified, setLateNotified] = useState(false);
+  const lateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { settings } = useSettings(slug, { locale: "es" });
   const T = ui(settings.locale);
 
@@ -63,6 +65,27 @@ export default function OrderStatusView({
     }, 5000);
     return () => clearInterval(iv);
   }, [order.id]);
+
+  // When the reservation has an arrival time (pickupTime), schedule a notification
+  // to caja after 10 minutes of tolerance have passed.
+  useEffect(() => {
+    if (order.type !== "dine_in" || order.status !== "pending_confirmation" || !order.pickupTime) return;
+    const [h, m] = order.pickupTime.split(":").map(Number);
+    if (isNaN(h) || isNaN(m)) return;
+
+    const deadline = new Date();
+    deadline.setHours(h, m, 0, 0);
+    deadline.setMinutes(deadline.getMinutes() + 10);
+
+    const msLeft = deadline.getTime() - Date.now();
+    if (msLeft <= 0) {
+      setLateNotified(true);
+      return;
+    }
+
+    lateTimerRef.current = setTimeout(() => setLateNotified(true), msLeft);
+    return () => { if (lateTimerRef.current) clearTimeout(lateTimerRef.current); };
+  }, [order.type, order.status, order.pickupTime]);
 
   const stepLabel: Record<OrderStatus, string> = {
     pending_confirmation: "⏳ Pendiente de confirmación",
@@ -137,6 +160,20 @@ export default function OrderStatusView({
                   ? "Comparte el link para que tu acompañante se una y vayan pidiendo. El pedido va a cocina cuando lleguen y los sienten."
                   : "Tú y tus acompañantes pueden pedir juntos en esta mesa."}
               </p>
+
+              {/* 10-minute tolerance notice */}
+              {pending && order.pickupTime && (
+                lateNotified ? (
+                  <div className="mt-3 rounded-xl bg-red-50 px-3 py-2.5 text-center text-xs text-red-700 font-medium">
+                    ⏰ Se superaron los 10 minutos de tolerancia. El restaurante fue notificado y puede liberar la mesa.
+                  </div>
+                ) : (
+                  <div className="mt-3 rounded-xl bg-blue-50 px-3 py-2.5 text-center text-xs text-blue-700">
+                    ⏱️ Tienes <b>10 minutos de tolerancia</b> a partir de tu hora de llegada ({order.pickupTime}) para presentarte. Si te tardas más, el restaurante puede liberar la mesa.
+                  </div>
+                )
+              )}
+
               <a href={myUrl}
                 className="mt-3 block rounded-2xl bg-emerald-600 py-3 text-center text-base font-bold text-white">
                 {pending ? "Ver / editar mi pedido →" : "Unirme a mi mesa →"}
