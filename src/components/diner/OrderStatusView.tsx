@@ -143,6 +143,19 @@ export default function OrderStatusView({
           </div>
         )}
 
+        {/* 10-minute tolerance notice for dine_in reservations without a table assigned yet */}
+        {order.type === "dine_in" && pending && !order.tableLabel && order.pickupTime && (
+          lateNotified ? (
+            <div className="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-center text-sm text-red-700 font-medium">
+              ⏰ Se superaron los 10 minutos de tolerancia. El restaurante fue notificado y puede liberar la mesa.
+            </div>
+          ) : (
+            <div className="mt-3 rounded-2xl bg-blue-50 px-4 py-3 text-center text-sm text-blue-700">
+              ⏱️ Tienes <b>10 minutos de tolerancia</b> a partir de tu hora de llegada ({order.pickupTime}) para presentarte. Si te tardas más, el restaurante puede liberar la mesa.
+            </div>
+          )
+        )}
+
         {/* "Comer aquí" reservation: once Caja assigns a table, show it + invite link */}
         {order.type === "dine_in" && order.tableLabel && (() => {
           const mesaNum = order.tableLabel.match(/\d+/)?.[0] ?? order.tableLabel;

@@ -11,6 +11,7 @@ const KEY = (slug: string) => `salur:order:${slug}`;
 export default function ActiveOrderBanner({ slug }: { slug: string }) {
   const [orderId, setOrderId] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     try { setOrderId(localStorage.getItem(KEY(slug))); } catch { /* ignore */ }
@@ -42,7 +43,7 @@ export default function ActiveOrderBanner({ slug }: { slug: string }) {
     setOrderId(null); setOrder(null);
   }
 
-  if (!orderId || !order) return null;
+  if (!orderId || !order || dismissed) return null;
 
   const code = order.id.replace(/^o_/, "").toUpperCase();
   const href = `/r/${slug}/order/${order.id}`;
@@ -68,7 +69,14 @@ export default function ActiveOrderBanner({ slug }: { slug: string }) {
         <Link href={href} className={`flex-1 text-sm font-semibold ${text}`}>
           {msg} <span className="underline">· Ver estado →</span>
         </Link>
-        <button onClick={clear} className={`shrink-0 text-xs ${text} opacity-60`} aria-label="Ocultar">✕</button>
+        <button
+          onClick={() => {
+            // For finished/canceled orders, clear fully. For active ones, just hide the banner
+            // so the reservation session is preserved on refresh.
+            if (order.status === "delivered" || order.status === "canceled") clear();
+            else setDismissed(true);
+          }}
+          className={`shrink-0 text-xs ${text} opacity-60`} aria-label="Ocultar">✕</button>
       </div>
     </div>
   );
