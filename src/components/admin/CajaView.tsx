@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { formatMoney } from "@/lib/currency";
 import type { CurrencyCode } from "@/lib/types";
 import PendingOrders from "./PendingOrders";
+import FulfillmentPanel from "./FulfillmentPanel";
 import DaySales from "./DaySales";
 
 function isReservationLate(arrivalTime: string | null | undefined): boolean {
@@ -27,7 +28,7 @@ interface Bill {
   restaurant: { name: string; phone: string | null; slug: string; currency: CurrencyCode };
 }
 
-export default function CajaView({ restaurantName }: { restaurantName?: string }) {
+export default function CajaView({ restaurantName, slug }: { restaurantName?: string; slug?: string }) {
   const [rows, setRows] = useState<TableRow[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
@@ -112,6 +113,7 @@ export default function CajaView({ restaurantName }: { restaurantName?: string }
       <DaySales />
     </div>
     <PendingOrders restaurantName={restaurantName} />
+    <FulfillmentPanel restaurantName={restaurantName} slug={slug} />
     <div className="grid gap-4 md:grid-cols-[18rem_1fr]">
       {/* Table list */}
       <div className="rounded-2xl bg-white p-3 shadow-sm">
