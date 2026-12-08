@@ -626,7 +626,8 @@ export default function CartView(props: Props) {
         ))}
       </div>
 
-      {/* Order type */}
+      {/* Order type + type-specific fields + tip + payment — hidden in add-to mode */}
+      {!addToOrderId && <>
       <div className="px-3">
         {activeTypes.length === 1 ? (
           <div className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-700">
@@ -799,18 +800,25 @@ export default function CartView(props: Props) {
           </p>
         )}
       </div>
+      </>}
 
       {/* Totals */}
       <div className="mx-3 space-y-1 rounded-2xl bg-white p-4 text-sm shadow-sm">
-        <div className="flex justify-between"><span className="text-neutral-500">{T.subtotal}</span><span>{money(cart.subtotal)}</span></div>
-        <div className="flex justify-between"><span className="text-neutral-500">{T.tip}</span><span>{money(tipAmount)}</span></div>
-        {type === "delivery" && (
-          delivery > 0
-            ? <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span>{money(delivery)}</span></div>
-            : <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span className="font-semibold text-emerald-600">🎉 Gratis</span></div>
-        )}
-        <div className="mt-1 flex justify-between border-t pt-2 text-base font-bold"><span>{T.total}</span><span>{money(total)}</span></div>
-        {props.taxIncluded && <p className="pt-1 text-[11px] text-neutral-400">IVA incluido</p>}
+        {addToOrderId ? (
+          <div className="mt-1 flex justify-between border-t pt-2 text-base font-bold">
+            <span>Productos a agregar</span><span>{money(cart.subtotal)}</span>
+          </div>
+        ) : (<>
+          <div className="flex justify-between"><span className="text-neutral-500">{T.subtotal}</span><span>{money(cart.subtotal)}</span></div>
+          <div className="flex justify-between"><span className="text-neutral-500">{T.tip}</span><span>{money(tipAmount)}</span></div>
+          {type === "delivery" && (
+            delivery > 0
+              ? <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span>{money(delivery)}</span></div>
+              : <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span className="font-semibold text-emerald-600">🎉 Gratis</span></div>
+          )}
+          <div className="mt-1 flex justify-between border-t pt-2 text-base font-bold"><span>{T.total}</span><span>{money(total)}</span></div>
+          {props.taxIncluded && <p className="pt-1 text-[11px] text-neutral-400">IVA incluido</p>}
+        </>)}
       </div>
 
       {/* Submit */}

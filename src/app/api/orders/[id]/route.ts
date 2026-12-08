@@ -58,6 +58,6 @@ export async function PATCH(
   const tip = Math.round(subtotal * (body.tipPercent / 100));
   const total = subtotal + tip + order.deliveryFee;
 
-  await updateOrderItems(id, newItems, subtotal, tip, total);
+  await updateOrderItems(id, mergedItems, subtotal, tip, total);
   return NextResponse.json({ ok: true });
 }
