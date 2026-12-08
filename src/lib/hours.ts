@@ -63,7 +63,7 @@ export function nextOpeningTime(
     if (!day || day.closed) continue;
     // Skip today entirely if manually closed, or if opening time already passed
     if (offset === 0 && (isManualClosedToday || mins >= toMinutes(day.open))) continue;
-    const label = offset === 0 ? "Hoy" : offset === 1 ? "Mañana" : `El ${WEEKDAY_LABELS[WEEKDAYS[idx]][locale]}`;
+    const label = offset === 0 ? "Abrimos hoy" : offset === 1 ? "Abrimos mañana" : `Abrimos el ${WEEKDAY_LABELS[WEEKDAYS[idx]][locale]}`;
     return `${label} a las ${day.open}`;
   }
   return null;
