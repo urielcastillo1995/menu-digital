@@ -163,12 +163,12 @@ export default function FulfillmentPanel({
           const money = (n: number) => formatMoney(n, o.currency);
           const meta = STATUS_META[o.status];
 
-          const nextAction: { label: string; status: OrderStatus } | null =
-            o.status === "received" ? { label: "→ Preparando", status: "preparing" } :
-            o.status === "preparing" && o.type === "delivery" ? { label: "🛵 Marcar en camino", status: "ready" } :
-            o.status === "preparing" && o.type === "pickup" ? { label: "✅ Listo para recoger", status: "ready" } :
-            o.status === "ready" && o.type === "delivery" ? { label: "✓ Marcar como entregado", status: "delivered" } :
-            o.status === "ready" && o.type === "pickup" ? { label: "✓ Marcar como recogido", status: "delivered" } :
+          // Caja solo gestiona la última milla: cuando el pedido ya está listo,
+          // marca en camino (delivery) o listo para recoger (pickup) → entregado.
+          // El avance received→preparing→ready es exclusivo de cocina.
+          const nextAction: { label: string; status: OrderStatus; color: string } | null =
+            o.status === "ready" && o.type === "delivery" ? { label: "🛵 En camino", status: "delivered", color: "bg-blue-600" } :
+            o.status === "ready" && o.type === "pickup" ? { label: "✅ Listo para recoger", status: "delivered", color: "bg-emerald-600" } :
             null;
 
           return (
@@ -241,7 +241,7 @@ export default function FulfillmentPanel({
                   <button
                     onClick={() => move(o, nextAction.status)}
                     disabled={busy === o.id}
-                    className="rounded-xl bg-[#E8552A] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                    className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50 ${nextAction.color}`}
                   >
                     {busy === o.id ? "…" : nextAction.label}
                   </button>
