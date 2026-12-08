@@ -48,28 +48,35 @@ function toMinutes(hhmm: string): number {
 export function nextOpeningTime(
   hours: WeeklyHours | undefined,
   now = new Date(),
-  locale: Locale = "es"
+  locale: Locale = "es",
+  manualClosedDate?: string
 ): string | null {
   if (!hours) return null;
   const jsDay = now.getDay(); // 0=Sun..6=Sat
   const todayIdx = jsDay === 0 ? 6 : jsDay - 1; // 0=Mon..6=Sun
   const mins = now.getHours() * 60 + now.getMinutes();
+  const isManualClosedToday = manualClosedDate && manualClosedDate === todayISO(now);
 
   for (let offset = 0; offset < 7; offset++) {
     const idx = (todayIdx + offset) % 7;
     const day = hours[WEEKDAYS[idx]];
     if (!day || day.closed) continue;
-    const openMin = toMinutes(day.open);
-    // On today (offset=0) only suggest opening if it's still upcoming
-    if (offset === 0 && mins >= openMin) continue;
+    // Skip today entirely if manually closed, or if opening time already passed
+    if (offset === 0 && (isManualClosedToday || mins >= toMinutes(day.open))) continue;
     const label = offset === 0 ? "Hoy" : offset === 1 ? "Mañana" : `El ${WEEKDAY_LABELS[WEEKDAYS[idx]][locale]}`;
     return `${label} a las ${day.open}`;
   }
   return null;
 }
 
+/** Returns today's date as YYYY-MM-DD in local time. */
+export function todayISO(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 /** Is the venue open right now? Handles overnight ranges (e.g. 18:00–02:00). */
-export function isOpenNow(hours: WeeklyHours | undefined, now = new Date()): boolean | null {
+export function isOpenNow(hours: WeeklyHours | undefined, now = new Date(), manualClosedDate?: string): boolean | null {
+  if (manualClosedDate && manualClosedDate === todayISO(now)) return false;
   if (!hours) return null;
   const jsDay = now.getDay(); // 0=Sun..6=Sat
   const idx = jsDay === 0 ? 6 : jsDay - 1; // map to mon..sun

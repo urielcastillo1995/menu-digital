@@ -72,6 +72,7 @@ export interface Brand {
   stripePublicKey?: string; // Stripe publishable key (NOT secret) — used by the embedded card form
   menuConfig?: MenuConfig; // customización de etiquetas del menú (secciones + opciones)
   promos?: string[]; // hasta 3 imágenes para el carrusel de promociones en el menú
+  manualClosedDate?: string; // ISO date (YYYY-MM-DD) of a one-day override closure; auto-expires next day
 }
 
 /** A custom menu tag the owner can edit (diet, allergen or badge). Label in es. */

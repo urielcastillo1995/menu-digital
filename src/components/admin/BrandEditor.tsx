@@ -10,6 +10,9 @@ import MediaUploader from "./MediaUploader";
 export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) {
   const router = useRouter();
   const [hours, setHours] = useState<WeeklyHours>(restaurant.brand.hoursWeekly ?? DEFAULT_HOURS);
+  const todayISO = (() => { const d = new Date(); const mm = String(d.getMonth()+1).padStart(2,"0"); const dd = String(d.getDate()).padStart(2,"0"); return d.getFullYear()+"-"+mm+"-"+dd; })();
+  const [manualClosed, setManualClosed] = useState(restaurant.brand.manualClosedDate === todayISO);
+  const [savingClose, setSavingClose] = useState(false);
   const [promos, setPromos] = useState<string[]>(() => [...(restaurant.brand.promos ?? []), "", "", ""].slice(0, 3));
   const setPromoAt = (i: number, url: string) => { setPromos((cur) => cur.map((p, idx) => (idx === i ? url : p))); setSaved(false); };
   const [form, setForm] = useState({
@@ -46,6 +49,28 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
   const [saved, setSaved] = useState(false);
 
   const set = (patch: Partial<typeof form>) => { setForm((f) => ({ ...f, ...patch })); setSaved(false); };
+
+  async function toggleManualClose() {
+    const next = !manualClosed;
+    setSavingClose(true);
+    try {
+      await fetch("/api/admin/restaurant", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brand: {
+            ...restaurant.brand,
+            hoursWeekly: hours,
+            manualClosedDate: next ? todayISO : null,
+          },
+        }),
+      });
+      setManualClosed(next);
+      router.refresh();
+    } finally {
+      setSavingClose(false);
+    }
+  }
 
   async function save() {
     setSaving(true);
@@ -183,7 +208,33 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-neutral-400">Se muestra como “Abierto/Cerrado ahora” en el menú del comensal. Soporta horarios que cruzan medianoche.</p>
+        <p className="mt-2 text-xs text-neutral-400">Se muestra como "Abierto/Cerrado ahora" en el menú del comensal. Soporta horarios que cruzan medianoche.</p>
+
+        {/* One-day manual override */}
+        <div className={`mt-4 flex items-center justify-between rounded-xl px-4 py-3 ${manualClosed ? "bg-red-50 border border-red-200" : "bg-neutral-50 border border-neutral-200"}`}>
+          <div>
+            <p className={`text-sm font-semibold ${manualClosed ? "text-red-700" : "text-neutral-700"}`}>
+              {manualClosed ? "🔴 Cerrado hoy por incidencia" : "🟢 Abierto según horario normal"}
+            </p>
+            <p className="text-xs text-neutral-400 mt-0.5">
+              {manualClosed
+                ? "El menú mostrará cerrado todo el día de hoy. Se restablece automáticamente mañana."
+                : "Activa esto si hoy no pueden atender por alguna razón extraordinaria."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleManualClose}
+            disabled={savingClose}
+            className={`ml-4 shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${
+              manualClosed
+                ? "bg-red-600 text-white hover:bg-red-700"
+                : "bg-neutral-200 text-neutral-700 hover:bg-neutral-300"
+            }`}
+          >
+            {savingClose ? "…" : manualClosed ? "Reabrir" : "Cerrar hoy"}
+          </button>
+        </div>
       </div>
 
       {/* Métodos de pago habilitados */}
@@ -260,7 +311,7 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
       <div className="rounded-2xl bg-white p-5 shadow-sm">
         <h2 className="mb-1 text-sm font-bold text-neutral-700">🏦 Datos para transferencia</h2>
         <p className="mb-3 text-xs text-neutral-400">
-          Se muestran al comensal cuando elige “Transferencia” al pedir la cuenta, para que copie y pegue en su banca.
+          Se muestran al comensal cuando elige "Transferencia" al pedir la cuenta, para que copie y pegue en su banca.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Text label="Banco" value={form.transferBank} onChange={(v) => set({ transferBank: v })} />

@@ -30,22 +30,23 @@ interface Props {
   stripePublicKey?: string;
   table?: string;
   hoursWeekly?: WeeklyHours;
+  manualClosedDate?: string;
 }
 
 export default function CartView(props: Props) {
-  const { slug, baseCurrency, tipPresets, deliveryFee, table, hoursWeekly } = props;
+  const { slug, baseCurrency, tipPresets, deliveryFee, table, hoursWeekly, manualClosedDate } = props;
   const [openNow, setOpenNow] = useState<boolean | null>(null);
   const [nextOpen, setNextOpen] = useState<string | null>(null);
   useEffect(() => {
     const update = () => {
-      const open = isOpenNow(hoursWeekly);
+      const open = isOpenNow(hoursWeekly, new Date(), manualClosedDate);
       setOpenNow(open);
-      setNextOpen(open === false ? nextOpeningTime(hoursWeekly) : null);
+      setNextOpen(open === false ? nextOpeningTime(hoursWeekly, new Date(), "es", manualClosedDate) : null);
     };
     update();
     const iv = setInterval(update, 60000);
     return () => clearInterval(iv);
-  }, [hoursWeekly]);
+  }, [hoursWeekly, manualClosedDate]);
   const router = useRouter();
   const cart = useCart(slug);
   const { settings } = useSettings(slug, { locale: "es", currency: baseCurrency });

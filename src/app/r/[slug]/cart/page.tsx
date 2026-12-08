@@ -31,6 +31,7 @@ export default async function CartPage({
       stripePublicKey={restaurant.brand.stripePublicKey}
       table={mesa}
       hoursWeekly={restaurant.brand.hoursWeekly}
+      manualClosedDate={restaurant.brand.manualClosedDate}
     />
   );
 }

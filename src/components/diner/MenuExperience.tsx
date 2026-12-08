@@ -62,15 +62,16 @@ export default function MenuExperience({ restaurant, categories, products, table
   // Compute open/closed on the client to avoid hydration mismatch.
   useEffect(() => {
     const update = () => {
-      const open = isOpenNow(restaurant.brand.hoursWeekly);
+      const manualClosedDate = restaurant.brand.manualClosedDate;
+      const open = isOpenNow(restaurant.brand.hoursWeekly, new Date(), manualClosedDate);
       setOpenNow(open);
-      if (open === false) setNextOpen(nextOpeningTime(restaurant.brand.hoursWeekly, new Date(), settings.locale));
+      if (open === false) setNextOpen(nextOpeningTime(restaurant.brand.hoursWeekly, new Date(), settings.locale, manualClosedDate));
       else setNextOpen(null);
     };
     update();
     const iv = setInterval(update, 60000);
     return () => clearInterval(iv);
-  }, [restaurant.brand.hoursWeekly, settings.locale]);
+  }, [restaurant.brand.hoursWeekly, restaurant.brand.manualClosedDate, settings.locale]);
 
   // Apply brand color + a11y classes
   useEffect(() => {
