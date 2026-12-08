@@ -248,37 +248,56 @@ export async function getStaffByEmail(email: string): Promise<
   };
 }
 
-export async function getTables(restaurantId: string): Promise<{ id: string; label: string; code: string }[]> {
+export async function getTables(restaurantId: string): Promise<Table[]> {
   const natSort = (a: { label: string }, b: { label: string }) =>
     a.label.localeCompare(b.label, "es", { numeric: true, sensitivity: "base" });
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
     if (admin) {
       const { data } = await admin
-        .from("tables").select("id,label,code").eq("restaurant_id", restaurantId);
+        .from("tables").select("id,label,code,room,shape,capacity,pos_x,pos_y").eq("restaurant_id", restaurantId);
       if (data) {
-        return data
-          .map((t: { id: string; label: string; code: string }) => ({ id: t.id, label: t.label, code: t.code }))
-          .sort(natSort);
+        return (data as Array<Record<string, unknown>>).map((t) => ({
+          id: t.id as string,
+          restaurantId,
+          label: t.label as string,
+          code: t.code as string,
+          room: (t.room as string) ?? "Principal",
+          shape: ((t.shape as string) ?? "square") as import("./types").TableShape,
+          capacity: (t.capacity as number) ?? 4,
+          posX: (t.pos_x as number) ?? 0,
+          posY: (t.pos_y as number) ?? 0,
+        })).sort(natSort);
       }
     }
   }
   return store().tables
     .filter((t) => t.restaurantId === restaurantId)
-    .map((t) => ({ id: t.id, label: t.label, code: t.code }))
+    .map((t) => ({ ...t, room: t.room ?? "Principal", shape: t.shape ?? "square", capacity: t.capacity ?? 4, posX: t.posX ?? 0, posY: t.posY ?? 0 }))
     .sort(natSort);
 }
 
-export async function createTable(restaurantId: string, label: string): Promise<Table> {
+export async function createTable(
+  restaurantId: string,
+  label: string,
+  opts?: { room?: string; shape?: import("./types").TableShape; capacity?: number; posX?: number; posY?: number },
+): Promise<Table> {
   const code = genId("T");
-  const table: Table = { id: genId("t"), restaurantId, label, code };
+  const table: Table = {
+    id: genId("t"), restaurantId, label, code,
+    room: opts?.room ?? "Principal",
+    shape: opts?.shape ?? "square",
+    capacity: opts?.capacity ?? 4,
+    posX: opts?.posX ?? 0,
+    posY: opts?.posY ?? 0,
+  };
   store().tables.push(table);
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
     if (admin) {
       const { data } = await admin
         .from("tables")
-        .insert({ restaurant_id: restaurantId, label, code })
+        .insert({ restaurant_id: restaurantId, label, code, room: table.room, shape: table.shape, capacity: table.capacity, pos_x: table.posX, pos_y: table.posY })
         .select("id").maybeSingle();
       if (data?.id) table.id = data.id;
     }
@@ -286,12 +305,24 @@ export async function createTable(restaurantId: string, label: string): Promise<
   return table;
 }
 
-export async function updateTable(id: string, label: string): Promise<void> {
+export async function updateTable(
+  id: string,
+  patch: Partial<{ label: string; room: string; shape: import("./types").TableShape; capacity: number; posX: number; posY: number }>,
+): Promise<void> {
   const t = store().tables.find((x) => x.id === id);
-  if (t) t.label = label;
+  if (t) Object.assign(t, patch);
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
-    if (admin) await admin.from("tables").update({ label }).eq("id", id);
+    if (admin) {
+      const dbPatch: Record<string, unknown> = {};
+      if (patch.label !== undefined) dbPatch.label = patch.label;
+      if (patch.room !== undefined) dbPatch.room = patch.room;
+      if (patch.shape !== undefined) dbPatch.shape = patch.shape;
+      if (patch.capacity !== undefined) dbPatch.capacity = patch.capacity;
+      if (patch.posX !== undefined) dbPatch.pos_x = patch.posX;
+      if (patch.posY !== undefined) dbPatch.pos_y = patch.posY;
+      await admin.from("tables").update(dbPatch).eq("id", id);
+    }
   }
 }
 

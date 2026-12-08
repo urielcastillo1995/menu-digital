@@ -146,11 +146,18 @@ export interface Product {
   suggestAtCheckout?: boolean; // offer this product when the table asks for the bill
 }
 
+export type TableShape = "square" | "circle" | "rectangle";
+
 export interface Table {
   id: string;
   restaurantId: string;
   label: string; // "Mesa 5"
   code: string; // QR code identifier
+  room: string;        // sala: "Principal", "Terraza", etc.
+  shape: TableShape;   // forma visual de la mesa
+  capacity: number;    // personas
+  posX: number;        // columna en el plano (0-based)
+  posY: number;        // fila en el plano (0-based)
 }
 
 // --- Shared table ordering (varias personas en una mesa) -------------------

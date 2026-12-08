@@ -198,6 +198,8 @@ export const DEMO_PRODUCTS: Product[] = [
 
 export const DEMO_TABLES: Table[] = Array.from({ length: 12 }, (_, i) => ({
   id: `t_${i + 1}`, restaurantId: RID, label: `Mesa ${i + 1}`, code: `T${i + 1}`,
+  room: "Principal", shape: "square" as const, capacity: 4,
+  posX: i % 4, posY: Math.floor(i / 4),
 }));
 
 export const DEMO_STAFF: StaffUser[] = [
