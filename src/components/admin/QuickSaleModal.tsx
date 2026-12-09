@@ -29,6 +29,7 @@ export default function QuickSaleModal({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [payMethod, setPayMethod] = useState<PaymentMethod>("cash");
   const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -85,7 +86,7 @@ export default function QuickSaleModal({
       await fetch("/api/admin/quick-sale", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, paymentMethod: payMethod, currency, customerName: customerName || undefined }),
+        body: JSON.stringify({ items, paymentMethod: payMethod, currency, customerName: customerName || undefined, customerPhone: customerPhone.trim() || undefined }),
       });
       setDone(true);
       setTimeout(() => { onSold(); onClose(); }, 1200);
@@ -201,13 +202,22 @@ export default function QuickSaleModal({
 
               {/* Footer: total + payment + confirm */}
               <div className="border-t p-3 space-y-3">
-                {/* Customer name (optional) */}
-                <input
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Nombre del cliente (opcional)"
-                  className="w-full rounded-xl border border-neutral-200 px-3 py-1.5 text-xs outline-none focus:border-[#E8552A]"
-                />
+                {/* Customer info (optional) */}
+                <div className="flex gap-2">
+                  <input
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Nombre (opcional)"
+                    className="flex-1 rounded-xl border border-neutral-200 px-3 py-1.5 text-xs outline-none focus:border-[#E8552A]"
+                  />
+                  <input
+                    type="tel"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="Tel. para sellos"
+                    className="flex-1 rounded-xl border border-neutral-200 px-3 py-1.5 text-xs outline-none focus:border-[#E8552A]"
+                  />
+                </div>
 
                 {/* Payment method */}
                 <div className="grid grid-cols-3 gap-1">

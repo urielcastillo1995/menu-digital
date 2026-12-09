@@ -37,6 +37,7 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
   const [bill, setBill] = useState<Bill | null>(null);
   const [loadingBill, setLoadingBill] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [closePhone, setClosePhone] = useState("");
   const [showQuickSale, setShowQuickSale] = useState(false);
   const [daySalesKey, setDaySalesKey] = useState(0);
 
@@ -88,16 +89,17 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
 
   async function chargeAndFree() {
     if (!bill) return;
-    if (!confirm(`¿Cobrar y liberar ${bill.table.label}? El QR quedará libre para el siguiente grupo.`)) return;
+    if (!confirm(`Cobrar y liberar ${bill.table.label}? El QR quedara libre para el siguiente grupo.`)) return;
     setClosing(true);
     try {
       await fetch("/api/admin/table-sessions", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: bill.table.id }),
+        body: JSON.stringify({ sessionId: bill.table.id, phone: closePhone.trim() || null }),
       });
       setRows((cur) => cur.filter((r) => r.id !== bill.table.id));
       setSelected(null);
       setBill(null);
+      setClosePhone("");
     } finally {
       setClosing(false);
     }
@@ -209,7 +211,19 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
               ))}
             </div>
 
-            <div className="mt-5 flex flex-wrap gap-2">
+            {/* Optional phone for loyalty stamp */}
+            <div className="mt-4 rounded-xl border border-dashed border-neutral-200 p-3">
+              <label className="mb-1 block text-xs font-semibold text-neutral-500">⭐ Telefono del cliente (opcional, para sellos de fidelizacion)</label>
+              <input
+                type="tel"
+                value={closePhone}
+                onChange={(e) => setClosePhone(e.target.value)}
+                placeholder="Ej: 9511234567"
+                className="w-full rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none focus:border-[#E8552A]"
+              />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={() => print()} disabled={bill.people.length === 0}
                 className="rounded-xl bg-[#E8552A] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
                 🖨 Imprimir ticket de la mesa

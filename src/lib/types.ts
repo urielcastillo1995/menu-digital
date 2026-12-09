@@ -278,3 +278,36 @@ export interface PlanDef {
   customDomain: boolean;
   support: string;
 }
+
+// --- Loyalty / stamp card ----------------------------------------------------
+
+export interface LoyaltyConfig {
+  id: string;
+  restaurantId: string;
+  active: boolean;
+  stampsRequired: number;
+  minPurchase: number;
+  rewardDescription: string;
+  rewardProductId: string | null;
+}
+
+export interface LoyaltyCustomer {
+  id: string;
+  restaurantId: string;
+  phone: string;
+  name: string | null;
+  stamps: number;
+  totalEarned: number;
+  redeemedCount: number;
+  createdAt: string;
+}
+
+export interface LoyaltyEvent {
+  id: string;
+  customerId: string;
+  restaurantId: string;
+  orderId: string | null;
+  delta: number;
+  reason: string | null;
+  createdAt: string;
+}

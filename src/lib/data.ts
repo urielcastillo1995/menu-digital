@@ -777,15 +777,31 @@ export async function updateOrderStatus(id: string, status: OrderStatus, reason?
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
     if (admin) {
-      // Status update always runs first so it's never blocked by optional columns.
       const statusPatch: Record<string, unknown> = { status };
       if (status === "canceled" && reason) statusPatch.cancel_reason = reason;
       await admin.from("orders").update(statusPatch).eq("id", id);
-      // eta_note is optional — if the column doesn't exist yet the error is silent.
       if (etaNote) {
         await admin.from("orders").update({ eta_note: etaNote }).eq("id", id);
       }
     }
+  }
+
+  // Auto-award loyalty stamp when order is delivered (delivery/pickup only — dine-in handled by Caja)
+  if (status === "delivered") {
+    try {
+      let order = o;
+      if (!order && flags.supabase) {
+        const db = getSupabaseAdmin();
+        if (db) {
+          const { data } = await db.from("orders").select("customer_phone,customer_name,restaurant_id,total,type,id").eq("id", id).single();
+          if (data) order = { customerPhone: data.customer_phone, customerName: data.customer_name, restaurantId: data.restaurant_id, total: data.total, type: data.type, id: data.id } as Order;
+        }
+      }
+      if (order?.customerPhone && (order.type === "delivery" || order.type === "pickup")) {
+        const { awardStamp } = await import("./loyalty");
+        await awardStamp({ restaurantId: order.restaurantId, phone: order.customerPhone, name: order.customerName, orderId: order.id, orderTotal: order.total });
+      }
+    } catch { /* loyalty errors never block order updates */ }
   }
 }
 

@@ -45,8 +45,31 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await guard();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { sessionId } = (await req.json()) as { sessionId: string };
+  const { sessionId, phone } = (await req.json()) as { sessionId: string; phone?: string | null };
   if (!sessionId) return NextResponse.json({ error: "bad request" }, { status: 400 });
-  await closeTableSession(sessionId);
+  const tableSession = await closeTableSession(sessionId);
+
+  // Award loyalty stamp for dine-in when cashier provides customer phone
+  if (phone && tableSession) {
+    try {
+      const restaurantId = (await resolveRestaurantId(session)) ?? session.restaurantId!;
+      const { awardStamp } = await import("@/lib/loyalty");
+      // Compute bill total from closed orders
+      const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+      const { flags } = await import("@/lib/env");
+      let total = 0;
+      if (flags.supabase && tableSession.orderIds?.length) {
+        const db = getSupabaseAdmin();
+        if (db) {
+          const { data } = await db.from("orders").select("total").in("id", tableSession.orderIds);
+          total = (data ?? []).reduce((s: number, o: { total: number }) => s + Number(o.total), 0);
+        }
+      }
+      if (total > 0) {
+        await awardStamp({ restaurantId, phone, orderId: sessionId, orderTotal: total });
+      }
+    } catch { /* loyalty errors never block table ops */ }
+  }
+
   return NextResponse.json({ ok: true });
 }

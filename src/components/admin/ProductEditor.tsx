@@ -283,7 +283,7 @@ export default function ProductEditor({
             </button>
           </div>
           <p className="mt-0.5 text-[11px] text-neutral-500">
-            Ofrece mejorar este producto al momento de pedirlo (ej. “Hazlo combo” con papas y refresco).
+            Ofrece mejorar este producto al momento de pedirlo (ej. "Hazlo combo" con papas y refresco).
             Sube tu ticket promedio.
           </p>
 

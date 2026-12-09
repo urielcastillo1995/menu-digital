@@ -309,7 +309,7 @@ function CategoryScheduleModal({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
       <div className="w-full max-w-sm rounded-t-3xl bg-white p-5 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-1 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Horario de “{category.name.es}”</h2>
+          <h2 className="text-lg font-bold">Horario de "{category.name.es}"</h2>
           <button onClick={onClose} className="text-neutral-400">✕</button>
         </div>
         <p className="mb-4 text-sm text-neutral-500">

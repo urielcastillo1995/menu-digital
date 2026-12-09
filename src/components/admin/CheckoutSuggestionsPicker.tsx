@@ -33,7 +33,7 @@ export default function CheckoutSuggestionsPicker({ products }: { products: P[] 
       <h2 className="mb-1 text-sm font-bold text-neutral-700">🍰 Sugerencias al pagar</h2>
       <p className="mb-3 text-xs text-neutral-400">
         Elige qué productos ofrecer cuando el comensal pide la cuenta (ideal para postres o antojos).
-        Toca para seleccionar; aparecerán en la ventanita “¿No te vayas sin probar…?”.
+        Toca para seleccionar; aparecerán en la ventanita "¿No te vayas sin probar…?".
       </p>
       {items.length === 0 ? (
         <p className="text-sm text-neutral-400">Aún no tienes productos.</p>

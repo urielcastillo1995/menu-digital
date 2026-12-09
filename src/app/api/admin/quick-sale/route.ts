@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
     paymentMethod: PaymentMethod;
     currency: CurrencyCode;
     customerName?: string;
+    customerPhone?: string;
   };
 
   const subtotal = body.items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest) {
     total: subtotal,
     currency: body.currency,
     customerName: body.customerName || "Venta en caja",
+    customerPhone: body.customerPhone,
     paymentMethod: body.paymentMethod,
     paymentStatus: "paid",
     processor: "manual",
@@ -39,5 +41,14 @@ export async function POST(req: NextRequest) {
   };
 
   await createOrder(order);
+
+  // Award loyalty stamp for walk-in if phone provided
+  if (body.customerPhone) {
+    try {
+      const { awardStamp } = await import("@/lib/loyalty");
+      await awardStamp({ restaurantId, phone: body.customerPhone, name: body.customerName, orderId: id, orderTotal: subtotal });
+    } catch { /* loyalty errors never block sale */ }
+  }
+
   return NextResponse.json({ ok: true, orderId: id });
 }
