@@ -290,12 +290,14 @@ export default function LoyaltyView() {
               <div>
                 <label className="mb-1 block text-xs font-semibold text-neutral-500">Sellos para ganar el premio</label>
                 <input type="number" min={2} max={30} value={stampsRequired} onChange={(e) => setStampsRequired(Number(e.target.value))}
+                  onFocus={(e) => e.target.select()}
                   className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-[#E8552A]" />
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-neutral-500">Compra minima para ganar un sello ($)</label>
                 <input type="number" min={0} value={minPurchase} onChange={(e) => setMinPurchase(Number(e.target.value))}
+                  onFocus={(e) => e.target.select()}
                   className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-[#E8552A]" />
                 <p className="mt-0.5 text-xs text-neutral-400">Pedidos menores a este monto no ganan sello.</p>
               </div>
@@ -331,6 +333,7 @@ export default function LoyaltyView() {
                     type="number" min={0} max={rewardType === "percent" ? 100 : undefined}
                     value={rewardValue}
                     onChange={(e) => setRewardValue(Number(e.target.value))}
+                    onFocus={(e) => e.target.select()}
                     className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-[#E8552A]"
                   />
                   <div className="mt-1.5 flex gap-1">

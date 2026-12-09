@@ -281,7 +281,7 @@ export default function TableFloorEditor({ slug }: { slug: string }) {
               </div>
               <div>
                 <label className="mb-0.5 block text-xs text-neutral-500">Personas</label>
-                <input type="number" min={1} max={30} value={newTableCap} onChange={(e) => setNewTableCap(Number(e.target.value))} className="w-20 rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none" />
+                <input type="number" min={1} max={30} value={newTableCap} onChange={(e) => setNewTableCap(Number(e.target.value))} onFocus={(e) => e.target.select()} className="w-20 rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none" />
               </div>
               <button onClick={addTable} className="rounded-xl bg-[#E8552A] px-4 py-1.5 text-sm font-semibold text-white">Agregar</button>
               <button onClick={() => setShowNewTable(false)} className="rounded-xl border border-neutral-200 px-4 py-1.5 text-sm text-neutral-500">Cancelar</button>
@@ -325,7 +325,7 @@ export default function TableFloorEditor({ slug }: { slug: string }) {
               </div>
               <div>
                 <label className="mb-0.5 block text-xs font-semibold text-neutral-500">Capacidad (personas)</label>
-                <input type="number" min={1} max={30} value={editCapacity} onChange={(e) => setEditCapacity(Number(e.target.value))} className="w-full rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none" />
+                <input type="number" min={1} max={30} value={editCapacity} onChange={(e) => setEditCapacity(Number(e.target.value))} onFocus={(e) => e.target.select()} className="w-full rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none" />
               </div>
               <div>
                 <label className="mb-0.5 block text-xs font-semibold text-neutral-500">Sala</label>

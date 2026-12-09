@@ -182,6 +182,7 @@ export default function ProductEditor({
           <label className="text-xs text-neutral-500">
             Precio ({currency})
             <input type="number" value={draft.price} onChange={(e) => set({ price: Number(e.target.value) })}
+              onFocus={(e) => e.target.select()}
               className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900" />
           </label>
         </div>
@@ -308,6 +309,7 @@ export default function ProductEditor({
                       type="number"
                       value={o.price}
                       onChange={(e) => updateUpsell(i, { price: Number(e.target.value) })}
+                      onFocus={(e) => e.target.select()}
                       className="w-20 rounded-lg border border-neutral-200 px-2 py-1.5 text-sm"
                     />
                   </div>
