@@ -759,6 +759,9 @@ export async function createOrder(order: Order): Promise<Order> {
         delivery_address: order.deliveryAddress,
         delivery_maps_url: order.deliveryMapsUrl,
         customer_name: order.customerName, customer_phone: order.customerPhone,
+        loyalty_redeemed: order.loyaltyRedeemed ?? false,
+        loyalty_discount: order.loyaltyDiscount ?? 0,
+        loyalty_customer_id: order.loyaltyCustomerId ?? null,
         payment_method: order.paymentMethod, payment_status: order.paymentStatus,
         processor: order.processor, created_at: order.createdAt,
       });
@@ -793,13 +796,22 @@ export async function updateOrderStatus(id: string, status: OrderStatus, reason?
       if (!order && flags.supabase) {
         const db = getSupabaseAdmin();
         if (db) {
-          const { data } = await db.from("orders").select("customer_phone,customer_name,restaurant_id,total,type,id").eq("id", id).single();
-          if (data) order = { customerPhone: data.customer_phone, customerName: data.customer_name, restaurantId: data.restaurant_id, total: data.total, type: data.type, id: data.id } as Order;
+          const { data } = await db.from("orders").select("customer_phone,customer_name,restaurant_id,total,type,id,loyalty_redeemed,loyalty_customer_id").eq("id", id).single();
+          if (data) order = {
+            customerPhone: data.customer_phone, customerName: data.customer_name,
+            restaurantId: data.restaurant_id, total: data.total, type: data.type, id: data.id,
+            loyaltyRedeemed: data.loyalty_redeemed, loyaltyCustomerId: data.loyalty_customer_id,
+          } as Order;
         }
       }
       if (order?.customerPhone && (order.type === "delivery" || order.type === "pickup")) {
-        const { awardStamp } = await import("./loyalty");
+        const { awardStamp, redeemReward } = await import("./loyalty");
+        // Stamp award for the current order
         await awardStamp({ restaurantId: order.restaurantId, phone: order.customerPhone, name: order.customerName, orderId: order.id, orderTotal: order.total });
+        // Auto-redeem reward if the customer applied it at checkout
+        if (order.loyaltyRedeemed && order.loyaltyCustomerId) {
+          await redeemReward({ customerId: order.loyaltyCustomerId, restaurantId: order.restaurantId });
+        }
       }
     } catch { /* loyalty errors never block order updates */ }
   }

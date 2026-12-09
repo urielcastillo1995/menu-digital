@@ -229,6 +229,9 @@ export interface Order {
   cancelReason?: string; // reason shown to the diner when Caja rejects the order
   etaNote?: string; // ETA set by caja at confirmation: "30 min" for delivery, "3:00 PM" for pickup
   pendingAdditions?: OrderItem[]; // items added by client after confirmation, waiting for caja approval
+  loyaltyRedeemed?: boolean; // true when a loyalty reward was applied at checkout
+  loyaltyDiscount?: number; // amount discounted (already reflected in total)
+  loyaltyCustomerId?: string; // id in loyalty_customers table
   createdAt: string;
 }
 
@@ -281,6 +284,9 @@ export interface PlanDef {
 
 // --- Loyalty / stamp card ----------------------------------------------------
 
+export type LoyaltyRewardType = "product" | "fixed" | "percent";
+export type LoyaltyRewardAppliesTo = "cart" | "product";
+
 export interface LoyaltyConfig {
   id: string;
   restaurantId: string;
@@ -289,6 +295,9 @@ export interface LoyaltyConfig {
   minPurchase: number;
   rewardDescription: string;
   rewardProductId: string | null;
+  rewardType: LoyaltyRewardType;
+  rewardValue: number;
+  rewardAppliesTo: LoyaltyRewardAppliesTo;
 }
 
 export interface LoyaltyCustomer {

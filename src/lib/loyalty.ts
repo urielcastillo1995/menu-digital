@@ -1,6 +1,6 @@
 import { flags } from "./env";
 import { getSupabaseAdmin } from "./supabase/server";
-import type { LoyaltyConfig, LoyaltyCustomer, LoyaltyEvent } from "./types";
+import type { LoyaltyConfig, LoyaltyCustomer, LoyaltyEvent, LoyaltyRewardType, LoyaltyRewardAppliesTo } from "./types";
 
 // ---------------------------------------------------------------------------
 // Loyalty / stamp card — Supabase-only (no demo mode needed for this feature)
@@ -18,15 +18,7 @@ export async function getLoyaltyConfig(restaurantId: string): Promise<LoyaltyCon
   if (!db) return null;
   const { data } = await db.from("loyalty_config").select("*").eq("restaurant_id", restaurantId).single();
   if (!data) return null;
-  return {
-    id: data.id,
-    restaurantId: data.restaurant_id,
-    active: data.active,
-    stampsRequired: data.stamps_required,
-    minPurchase: Number(data.min_purchase),
-    rewardDescription: data.reward_description,
-    rewardProductId: data.reward_product_id ?? null,
-  };
+  return mapConfig(data);
 }
 
 export async function saveLoyaltyConfig(
@@ -42,16 +34,26 @@ export async function saveLoyaltyConfig(
   if (patch.minPurchase !== undefined) row.min_purchase = patch.minPurchase;
   if (patch.rewardDescription !== undefined) row.reward_description = patch.rewardDescription;
   if (patch.rewardProductId !== undefined) row.reward_product_id = patch.rewardProductId;
+  if (patch.rewardType !== undefined) row.reward_type = patch.rewardType;
+  if (patch.rewardValue !== undefined) row.reward_value = patch.rewardValue;
+  if (patch.rewardAppliesTo !== undefined) row.reward_applies_to = patch.rewardAppliesTo;
   const { data } = await db.from("loyalty_config").upsert(row, { onConflict: "restaurant_id" }).select().single();
   if (!data) return null;
+  return mapConfig(data);
+}
+
+function mapConfig(data: Record<string, unknown>): LoyaltyConfig {
   return {
-    id: data.id,
-    restaurantId: data.restaurant_id,
-    active: data.active,
-    stampsRequired: data.stamps_required,
+    id: data.id as string,
+    restaurantId: data.restaurant_id as string,
+    active: data.active as boolean,
+    stampsRequired: data.stamps_required as number,
     minPurchase: Number(data.min_purchase),
-    rewardDescription: data.reward_description,
-    rewardProductId: data.reward_product_id ?? null,
+    rewardDescription: data.reward_description as string,
+    rewardProductId: (data.reward_product_id as string | null) ?? null,
+    rewardType: (data.reward_type as LoyaltyRewardType) ?? "product",
+    rewardValue: Number(data.reward_value ?? 0),
+    rewardAppliesTo: (data.reward_applies_to as LoyaltyRewardAppliesTo) ?? "cart",
   };
 }
 
@@ -104,6 +106,16 @@ export async function getLoyaltyEvents(customerId: string): Promise<LoyaltyEvent
     .eq("customer_id", customerId)
     .order("created_at", { ascending: false });
   return (data ?? []).map(mapEvent);
+}
+
+// ── Discount calculation ─────────────────────────────────────────────────────
+
+/** Returns the discount amount in currency given a config and cart subtotal. */
+export function calcLoyaltyDiscount(config: LoyaltyConfig, subtotal: number): number {
+  if (config.rewardType === "product") return 0; // product reward has no monetary value here
+  if (config.rewardType === "fixed") return Math.min(config.rewardValue, subtotal);
+  if (config.rewardType === "percent") return Math.round((subtotal * config.rewardValue) / 100 * 100) / 100;
+  return 0;
 }
 
 // ── Stamp award ──────────────────────────────────────────────────────────────

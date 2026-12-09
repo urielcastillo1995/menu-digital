@@ -118,6 +118,35 @@ export default function CartView(props: Props) {
 
   const [showMapsField, setShowMapsField] = useState(false);
 
+  // Loyalty reward detection (delivery + pickup only)
+  const [loyaltyStatus, setLoyaltyStatus] = useState<{
+    customerId: string; stamps: number; stampsRequired: number;
+    rewardType: string; rewardValue: number; rewardAppliesTo: string;
+    rewardDescription: string;
+  } | null>(null);
+  const [loyaltyApplied, setLoyaltyApplied] = useState(false);
+  useEffect(() => {
+    if ((type !== "delivery" && type !== "pickup") || phone.trim().length < 7) {
+      setLoyaltyStatus(null); setLoyaltyApplied(false); return;
+    }
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/loyalty/check?slug=${encodeURIComponent(slug)}&phone=${encodeURIComponent(phone.trim())}`);
+        if (!res.ok) return;
+        const d = await res.json();
+        if (!d.config?.active || !d.customer) { setLoyaltyStatus(null); return; }
+        setLoyaltyStatus({
+          customerId: d.customer.id, stamps: d.customer.stamps,
+          stampsRequired: d.config.stampsRequired, rewardType: d.config.rewardType ?? "product",
+          rewardValue: d.config.rewardValue ?? 0, rewardAppliesTo: d.config.rewardAppliesTo ?? "cart",
+          rewardDescription: d.config.rewardDescription,
+        });
+        if (d.customer.stamps < d.config.stampsRequired) setLoyaltyApplied(false);
+      } catch { /* ignore */ }
+    }, 600);
+    return () => clearTimeout(t);
+  }, [phone, type, slug]);
+
   function shareLocation() {
     // Geolocation only works in a secure context (https / localhost). Over a
     // plain http LAN address (phone testing) the browser blocks it, so we guide
@@ -170,7 +199,15 @@ export default function CartView(props: Props) {
 
   const tipAmount = Math.round(cart.subtotal * (tip / 100));
   const delivery = type === "delivery" ? deliveryFee : 0;
-  const total = cart.subtotal + tipAmount + delivery;
+  const hasLoyaltyReward = loyaltyStatus != null && loyaltyStatus.stamps >= loyaltyStatus.stampsRequired;
+  function calcLoyaltyDiscount(subtotal: number): number {
+    if (!loyaltyStatus) return 0;
+    if (loyaltyStatus.rewardType === "fixed") return Math.min(loyaltyStatus.rewardValue, subtotal);
+    if (loyaltyStatus.rewardType === "percent") return Math.round(subtotal * loyaltyStatus.rewardValue / 100 * 100) / 100;
+    return 0;
+  }
+  const loyaltyDiscountAmt = loyaltyApplied ? calcLoyaltyDiscount(cart.subtotal) : 0;
+  const total = cart.subtotal + tipAmount + delivery - loyaltyDiscountAmt;
 
   const cardOn = props.payments?.card === true; // card requires the owner to enable + configure Mercado Pago
   const transferOn = props.payments?.transfer !== false;
@@ -208,6 +245,9 @@ export default function CartView(props: Props) {
       deliveryMapsUrl: type === "delivery" ? (mapsUrl || undefined) : undefined,
       customerName: name || undefined,
       customerPhone: phone || undefined,
+      loyaltyRedeemed: loyaltyApplied ? true : undefined,
+      loyaltyDiscount: loyaltyApplied ? loyaltyDiscountAmt : undefined,
+      loyaltyCustomerId: loyaltyApplied ? loyaltyStatus?.customerId : undefined,
       card,
     };
   }
@@ -821,6 +861,33 @@ export default function CartView(props: Props) {
       </div>
       </>}
 
+      {/* Loyalty reward banner */}
+      {hasLoyaltyReward && !addToOrderId && (
+        <div className="mx-3 my-2 rounded-2xl border border-amber-300 bg-amber-50 p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-amber-800">🎁 Premio disponible</p>
+              <p className="text-xs text-amber-700 mt-0.5">{loyaltyStatus!.rewardDescription}</p>
+              {loyaltyStatus!.rewardType !== "product" && (
+                <p className="text-xs text-amber-600 mt-0.5">
+                  {loyaltyStatus!.rewardType === "fixed"
+                    ? `Descuento de ${money(loyaltyStatus!.rewardValue)}`
+                    : `${loyaltyStatus!.rewardValue}% de descuento`}
+                  {" "}{loyaltyStatus!.rewardAppliesTo === "product" ? "en un producto" : "en tu carrito"}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLoyaltyApplied(!loyaltyApplied)}
+              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${loyaltyApplied ? "bg-amber-600 text-white" : "border border-amber-400 text-amber-700"}`}
+            >
+              {loyaltyApplied ? "✓ Aplicado" : "Aplicar"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Totals */}
       <div className="mx-3 space-y-1 rounded-2xl bg-white p-4 text-sm shadow-sm">
         {addToOrderId ? (
@@ -834,6 +901,11 @@ export default function CartView(props: Props) {
             delivery > 0
               ? <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span>{money(delivery)}</span></div>
               : <div className="flex justify-between"><span className="text-neutral-500">{T.deliveryFee}</span><span className="font-semibold text-emerald-600">🎉 Gratis</span></div>
+          )}
+          {loyaltyApplied && loyaltyDiscountAmt > 0 && (
+            <div className="flex justify-between font-medium text-emerald-600">
+              <span>🎁 Descuento fidelizacion</span><span>-{money(loyaltyDiscountAmt)}</span>
+            </div>
           )}
           <div className="mt-1 flex justify-between border-t pt-2 text-base font-bold"><span>{T.total}</span><span>{money(total)}</span></div>
           {props.taxIncluded && <p className="pt-1 text-[11px] text-neutral-400">IVA incluido</p>}

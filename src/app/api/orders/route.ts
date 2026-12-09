@@ -33,6 +33,10 @@ interface Body {
   };
   // Embedded card payment (Stripe Payment Element): the confirmed intent id.
   stripeIntentId?: string;
+  // Loyalty reward
+  loyaltyRedeemed?: boolean;
+  loyaltyDiscount?: number;
+  loyaltyCustomerId?: string;
 }
 
 // Build a readable one-line address from the structured delivery fields.
@@ -84,7 +88,9 @@ export async function POST(req: NextRequest) {
   const subtotal = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
   const tip = Math.round(subtotal * (body.tipPercent / 100));
   const deliveryFee = body.type === "delivery" ? restaurant.deliveryFee : 0;
-  const total = subtotal + tip + deliveryFee;
+  const loyaltyDiscount = (body.loyaltyRedeemed && body.loyaltyDiscount && body.loyaltyDiscount > 0)
+    ? Math.min(body.loyaltyDiscount, subtotal) : 0;
+  const total = subtotal + tip + deliveryFee - loyaltyDiscount;
 
   const pay = resolvePayment(body.paymentMethod, restaurant.processor);
 
@@ -111,6 +117,9 @@ export async function POST(req: NextRequest) {
     deliveryMapsUrl: body.type === "delivery" ? body.deliveryMapsUrl : undefined,
     customerName: body.customerName,
     customerPhone: body.customerPhone,
+    loyaltyRedeemed: body.loyaltyRedeemed ?? false,
+    loyaltyDiscount: loyaltyDiscount || undefined,
+    loyaltyCustomerId: body.loyaltyCustomerId,
     paymentMethod: body.paymentMethod,
     paymentStatus: pay.status,
     processor: pay.processor,

@@ -206,6 +206,9 @@ export default function LoyaltyView() {
   const [minPurchase, setMinPurchase] = useState(100);
   const [rewardDescription, setRewardDescription] = useState("Producto gratis");
   const [rewardProductId, setRewardProductId] = useState<string>("");
+  const [rewardType, setRewardType] = useState<"product" | "fixed" | "percent">("product");
+  const [rewardValue, setRewardValue] = useState(0);
+  const [rewardAppliesTo, setRewardAppliesTo] = useState<"cart" | "product">("cart");
 
   const load = useCallback(async () => {
     const [configRes, custRes, menuRes] = await Promise.all([
@@ -220,6 +223,9 @@ export default function LoyaltyView() {
       setMinPurchase(configRes.config.minPurchase);
       setRewardDescription(configRes.config.rewardDescription);
       setRewardProductId(configRes.config.rewardProductId ?? "");
+      setRewardType(configRes.config.rewardType ?? "product");
+      setRewardValue(configRes.config.rewardValue ?? 0);
+      setRewardAppliesTo(configRes.config.rewardAppliesTo ?? "cart");
     }
     setCustomers(custRes.customers ?? []);
     setProducts((menuRes.products ?? []).filter((p: Product) => p.available !== false));
@@ -241,7 +247,7 @@ export default function LoyaltyView() {
     const res = await fetch("/api/admin/loyalty", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active, stampsRequired, minPurchase, rewardDescription, rewardProductId: rewardProductId || null }),
+      body: JSON.stringify({ active, stampsRequired, minPurchase, rewardDescription, rewardProductId: rewardProductId || null, rewardType, rewardValue, rewardAppliesTo }),
     });
     const data = await res.json();
     if (data.config) setConfig(data.config);
@@ -294,6 +300,54 @@ export default function LoyaltyView() {
                 <p className="mt-0.5 text-xs text-neutral-400">Pedidos menores a este monto no ganan sello.</p>
               </div>
 
+              {/* Reward type */}
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-neutral-500">Tipo de premio</label>
+                <div className="grid grid-cols-3 gap-1">
+                  {([
+                    { value: "product", label: "🎁 Producto gratis" },
+                    { value: "fixed",   label: "💵 Descuento fijo" },
+                    { value: "percent", label: "% Porcentaje" },
+                  ] as const).map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      onClick={() => setRewardType(o.value)}
+                      className={`rounded-xl py-2 text-xs font-semibold transition-colors ${rewardType === o.value ? "bg-[#E8552A] text-white" : "border border-neutral-200 text-neutral-600 hover:bg-neutral-50"}`}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Discount value (only for fixed/percent) */}
+              {rewardType !== "product" && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-neutral-500">
+                    {rewardType === "fixed" ? "Monto del descuento ($)" : "Porcentaje de descuento (%)"}
+                  </label>
+                  <input
+                    type="number" min={0} max={rewardType === "percent" ? 100 : undefined}
+                    value={rewardValue}
+                    onChange={(e) => setRewardValue(Number(e.target.value))}
+                    className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-[#E8552A]"
+                  />
+                  <div className="mt-1.5 flex gap-1">
+                    <span className="text-xs text-neutral-400">Aplica al:</span>
+                    {(["cart","product"] as const).map((v) => (
+                      <button
+                        key={v} type="button"
+                        onClick={() => setRewardAppliesTo(v)}
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${rewardAppliesTo === v ? "bg-[#E8552A] text-white" : "border border-neutral-200 text-neutral-500"}`}
+                      >
+                        {v === "cart" ? "Carrito completo" : "Un producto"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1 block text-xs font-semibold text-neutral-500">Producto del premio</label>
                 <select
@@ -332,7 +386,11 @@ export default function LoyaltyView() {
             <h2 className="mb-4 font-bold">Vista previa de la tarjeta</h2>
             <StampCard stamps={Math.min(3, stampsRequired)} required={stampsRequired} />
             <div className="mt-3 rounded-xl bg-neutral-50 p-3 text-xs text-neutral-600">
-              <p><strong>Premio:</strong> {rewardDescription || "—"}{rewardProductId && products.find((p) => p.id === rewardProductId) ? <span className="ml-1 rounded bg-emerald-100 px-1 text-emerald-700">producto del menu</span> : null}</p>
+              <p><strong>Premio:</strong> {rewardDescription || "—"}
+                {rewardType === "fixed" && rewardValue > 0 && <span className="ml-1 rounded bg-blue-100 px-1 text-blue-700">${rewardValue} dto. en {rewardAppliesTo === "cart" ? "carrito" : "producto"}</span>}
+                {rewardType === "percent" && rewardValue > 0 && <span className="ml-1 rounded bg-blue-100 px-1 text-blue-700">{rewardValue}% dto. en {rewardAppliesTo === "cart" ? "carrito" : "producto"}</span>}
+                {rewardType === "product" && rewardProductId && products.find((p) => p.id === rewardProductId) && <span className="ml-1 rounded bg-emerald-100 px-1 text-emerald-700">producto del menu</span>}
+              </p>
               <p><strong>Compra minima:</strong> ${minPurchase} por sello</p>
               <p className="mt-1 text-neutral-400">Los clientes ven su tarjeta en: <code className="rounded bg-neutral-200 px-1">/r/[slug]/sellos</code></p>
             </div>
