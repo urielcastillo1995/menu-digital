@@ -77,7 +77,8 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
     }
     // For delivery/pickup: ask for ETA before confirming (only on the first call, before the picker is shown).
     if (status === "received" && (o.type === "delivery" || o.type === "pickup") && etaNote === undefined) {
-      setEtaInput(o.type === "delivery" ? "30" : "");
+      // Pre-fill with customer's requested pickup time
+      setEtaInput(o.type === "delivery" ? "30" : (o.pickupTime ?? ""));
       setEtaPicker(o);
       return;
     }
@@ -268,7 +269,7 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
                 ) : (
                   <button onClick={() => act(o, "received")} disabled={busy === o.id}
                     className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                    {busy === o.id ? "…" : "✓ Confirmar y enviar a cocina"}
+                    {busy === o.id ? "…" : o.type === "pickup" ? "✓ Confirmar pedido" : "✓ Confirmar y enviar a cocina"}
                   </button>
                 )}
                 <button onClick={() => act(o, "canceled")} disabled={busy === o.id}
@@ -296,6 +297,11 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
                 ? "El cliente verá esto en su pantalla de seguimiento."
                 : "El cliente verá cuándo puede pasar a recoger."}
             </p>
+            {etaPicker.type === "pickup" && (
+              <div className="mb-3 rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-700">
+                📌 El pedido quedará <strong>confirmado</strong> pero <strong>no irá a cocina</strong> todavía. Envíalo a cocina desde "Entregas y recogidas" cuando falten ~30 min.
+              </div>
+            )}
             {etaPicker.type === "delivery" ? (
               <div>
                 <p className="mb-2 text-xs font-semibold text-neutral-500">MINUTOS APROXIMADOS</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { formatMoney } from "@/lib/currency";
 import { orderCode } from "@/lib/whatsapp";
@@ -40,6 +40,21 @@ export default function FulfillmentPanel({
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  useEffect(() => {
+    tickRef.current = setInterval(() => setNow(new Date()), 30000);
+    return () => { if (tickRef.current) clearInterval(tickRef.current); };
+  }, []);
+
+  function minsUntilPickup(pickupTime: string | undefined): number | null {
+    if (!pickupTime) return null;
+    const [h, m] = pickupTime.split(":").map(Number);
+    const target = new Date(now);
+    target.setHours(h, m, 0, 0);
+    if (target.getTime() < now.getTime()) target.setDate(target.getDate() + 1);
+    return Math.round((target.getTime() - now.getTime()) / 60000);
+  }
 
   const selected = orders.find((o) => o.id === selectedId) ?? null;
 
@@ -148,6 +163,17 @@ export default function FulfillmentPanel({
                       {o.type === "delivery" ? `🛵 ${o.etaNote} min` : `✅ ${o.etaNote}`}
                     </span>
                   )}
+                  {o.type === "pickup" && o.status === "received" && o.etaNote && (() => {
+                    const mins = minsUntilPickup(o.etaNote);
+                    if (mins === null) return null;
+                    const urgent = mins <= 30;
+                    const soon = mins <= 60;
+                    return (
+                      <span className={`text-[10px] font-semibold ${selectedId === o.id ? "text-white/90" : urgent ? "text-red-600" : soon ? "text-amber-600" : "text-neutral-400"}`}>
+                        {urgent ? "🔴" : soon ? "⚡" : "🕒"} {mins > 0 ? `cocina en ${mins} min` : "enviar a cocina YA"}
+                      </span>
+                    );
+                  })()}
                 </button>
               </li>
             );
@@ -166,8 +192,15 @@ export default function FulfillmentPanel({
           const meta = STATUS_META[o.status];
 
           // Caja gestiona la última milla: ready → dispatched → delivered.
-          // El avance received→preparing→ready es exclusivo de cocina.
+          // Para pickup en "received", Caja también puede enviar a cocina manualmente.
+          const pickupMins = o.type === "pickup" && o.status === "received" ? minsUntilPickup(o.etaNote) : null;
+          const kitchenUrgent = pickupMins !== null && pickupMins <= 30;
           const nextAction: { label: string; status: OrderStatus; color: string } | null =
+            o.status === "received" && o.type === "pickup" ? {
+              label: kitchenUrgent ? "🔴 Enviar a cocina YA" : "🍳 Enviar a cocina",
+              status: "preparing",
+              color: kitchenUrgent ? "bg-red-600" : "bg-amber-600",
+            } :
             o.status === "ready" && o.type === "delivery" ? { label: "🛵 En camino", status: "dispatched", color: "bg-blue-600" } :
             o.status === "ready" && o.type === "pickup" ? { label: "✅ Listo para recoger", status: "dispatched", color: "bg-emerald-600" } :
             o.status === "dispatched" && o.type === "delivery" ? { label: "✓ Marcar como entregado", status: "delivered", color: "bg-[#E8552A]" } :
@@ -208,6 +241,15 @@ export default function FulfillmentPanel({
                   <p className="font-semibold text-emerald-700">
                     {o.type === "delivery" ? `🛵 Llega en ${o.etaNote} min` : `✅ Listo a las ${o.etaNote}`}
                   </p>
+                )}
+                {o.type === "pickup" && o.status === "received" && pickupMins !== null && (
+                  <div className={`mt-1 rounded-xl px-3 py-2 text-xs font-semibold ${kitchenUrgent ? "bg-red-50 text-red-700" : pickupMins <= 60 ? "bg-amber-50 text-amber-700" : "bg-blue-50 text-blue-700"}`}>
+                    {kitchenUrgent
+                      ? `🔴 ¡Faltan ${pickupMins} min para recoger! Envía a cocina ahora.`
+                      : pickupMins <= 60
+                      ? `⚡ Faltan ${pickupMins} min para recoger. Envía a cocina pronto.`
+                      : `🕒 Faltan ${pickupMins} min para recoger. Envía a cocina cuando falten ~30 min.`}
+                  </div>
                 )}
                 <p className="text-neutral-500">{PAY_LABEL[o.paymentMethod]} · {o.paymentStatus === "paid" ? "pagado" : "por cobrar"}</p>
               </div>
