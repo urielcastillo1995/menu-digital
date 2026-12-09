@@ -248,6 +248,7 @@ export default function CartView(props: Props) {
       loyaltyRedeemed: loyaltyApplied ? true : undefined,
       loyaltyDiscount: loyaltyApplied ? loyaltyDiscountAmt : undefined,
       loyaltyCustomerId: loyaltyApplied ? loyaltyStatus?.customerId : undefined,
+      loyaltyRewardDescription: loyaltyApplied ? loyaltyStatus?.rewardDescription : undefined,
       card,
     };
   }

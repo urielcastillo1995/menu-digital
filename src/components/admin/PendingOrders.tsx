@@ -247,6 +247,12 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
                     <span className="shrink-0">{money(it.unitPrice * it.qty)}</span>
                   </li>
                 ))}
+                {o.loyaltyRedeemed && o.loyaltyRewardDescription && (
+                  <li className="flex justify-between gap-2 font-semibold text-amber-700">
+                    <span>🎁 {o.loyaltyRewardDescription} <em className="font-normal text-amber-600">(premio canjeado)</em></span>
+                    <span className="shrink-0">{o.loyaltyDiscount ? `-${money(o.loyaltyDiscount)}` : "GRATIS"}</span>
+                  </li>
+                )}
               </ul>
 
               {/* Transfer awaiting proof: ask the customer for the receipt on WhatsApp */}

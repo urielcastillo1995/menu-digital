@@ -37,6 +37,7 @@ interface Body {
   loyaltyRedeemed?: boolean;
   loyaltyDiscount?: number;
   loyaltyCustomerId?: string;
+  loyaltyRewardDescription?: string;
 }
 
 // Build a readable one-line address from the structured delivery fields.
@@ -120,6 +121,7 @@ export async function POST(req: NextRequest) {
     loyaltyRedeemed: body.loyaltyRedeemed ?? false,
     loyaltyDiscount: loyaltyDiscount || undefined,
     loyaltyCustomerId: body.loyaltyCustomerId,
+    loyaltyRewardDescription: body.loyaltyRewardDescription,
     paymentMethod: body.paymentMethod,
     paymentStatus: pay.status,
     processor: pay.processor,

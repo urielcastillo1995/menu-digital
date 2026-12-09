@@ -262,6 +262,12 @@ export default function FulfillmentPanel({
                     <span className="shrink-0">{money(it.unitPrice * it.qty)}</span>
                   </li>
                 ))}
+                {o.loyaltyRedeemed && o.loyaltyRewardDescription && (
+                  <li className="flex justify-between gap-2 font-semibold text-amber-700">
+                    <span>🎁 {o.loyaltyRewardDescription} <em className="font-normal text-amber-600">(premio canjeado)</em></span>
+                    <span className="shrink-0">{o.loyaltyDiscount ? `-${money(o.loyaltyDiscount)}` : "GRATIS"}</span>
+                  </li>
+                )}
               </ul>
               <div className="mt-2 space-y-0.5 border-t pt-2 text-sm">
                 <div className="flex justify-between text-neutral-500"><span>Subtotal</span><span>{money(o.subtotal)}</span></div>

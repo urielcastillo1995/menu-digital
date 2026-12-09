@@ -24,9 +24,12 @@ export default function OrderStatusView({
 }) {
   const [order, setOrder] = useState(initial);
   const [origin, setOrigin] = useState("");
-  const [mePid, setMePid] = useState<string | null>(null); // the reserver's own participant in the table
+  const [mePid, setMePid] = useState<string | null>(null);
   const [lateNotified, setLateNotified] = useState(false);
   const lateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [stampInfo, setStampInfo] = useState<{ stamps: number; stampsRequired: number; rewardDescription: string } | null>(null);
+  const [showStampModal, setShowStampModal] = useState(false);
+  const prevStatusRef = useRef(initial.status);
   const { settings } = useSettings(slug, { locale: "es" });
   const T = ui(settings.locale);
 
@@ -58,13 +61,26 @@ export default function OrderStatusView({
       try {
         const res = await fetch(`/api/orders/${order.id}`);
         const data = await res.json();
-        if (data?.order) setOrder(data.order);
-      } catch {
-        /* ignore */
-      }
+        if (data?.order) {
+          const updated: typeof order = data.order;
+          // Detect transition to "delivered" → check loyalty stamp
+          if (prevStatusRef.current !== "delivered" && updated.status === "delivered" && updated.customerPhone) {
+            try {
+              const lr = await fetch(`/api/loyalty/check?slug=${encodeURIComponent(slug)}&phone=${encodeURIComponent(updated.customerPhone)}`);
+              const ld = await lr.json();
+              if (ld.config?.active && ld.customer) {
+                setStampInfo({ stamps: ld.customer.stamps, stampsRequired: ld.config.stampsRequired, rewardDescription: ld.config.rewardDescription });
+                setShowStampModal(true);
+              }
+            } catch { /* ignore */ }
+          }
+          prevStatusRef.current = updated.status;
+          setOrder(updated);
+        }
+      } catch { /* ignore */ }
     }, 5000);
     return () => clearInterval(iv);
-  }, [order.id]);
+  }, [order.id, slug]);
 
   // When the reservation has an arrival time (pickupTime), schedule a notification
   // to caja after 10 minutes of tolerance have passed.
@@ -301,6 +317,12 @@ export default function OrderStatusView({
             <span>{money(i.qty * i.unitPrice)}</span>
           </div>
         ))}
+        {order.loyaltyRedeemed && order.loyaltyRewardDescription && (
+          <div className="flex justify-between py-1 text-sm font-semibold text-amber-700">
+            <span>🎁 {order.loyaltyRewardDescription} <span className="font-normal text-amber-600">(premio canjeado)</span></span>
+            <span>{order.loyaltyDiscount ? `-${money(order.loyaltyDiscount)}` : "GRATIS"}</span>
+          </div>
+        )}
         <div className="mt-2 flex justify-between border-t pt-2 font-bold">
           <span>{T.total}</span><span>{money(order.total)}</span>
         </div>
@@ -312,6 +334,39 @@ export default function OrderStatusView({
       <Link href={`/r/${slug}`} className="mt-4 block text-center text-sm text-brand">
         ← {T.backToMenu}
       </Link>
+
+      {/* Stamp earned modal */}
+      {showStampModal && stampInfo && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={() => setShowStampModal(false)}>
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="text-5xl">⭐</div>
+            <h2 className="mt-3 text-xl font-black text-neutral-800">¡Conseguiste un sello!</h2>
+            <p className="mt-1 text-sm text-neutral-500">
+              Llevas <span className="font-bold text-neutral-800">{stampInfo.stamps} de {stampInfo.stampsRequired}</span> sellos para:
+            </p>
+            <div className="mt-3 rounded-2xl bg-amber-50 px-4 py-3">
+              <p className="text-sm font-bold text-amber-800">🎁 {stampInfo.rewardDescription}</p>
+            </div>
+            {/* Mini stamp card */}
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {Array.from({ length: stampInfo.stampsRequired }).map((_, i) => (
+                <div key={i} className={`flex h-10 w-10 items-center justify-center rounded-full text-lg ${i < stampInfo.stamps ? "bg-[#E8552A] text-white" : "border-2 border-neutral-200 text-neutral-300"}`}>
+                  {i < stampInfo.stamps ? "⭐" : "☆"}
+                </div>
+              ))}
+            </div>
+            {stampInfo.stamps >= stampInfo.stampsRequired && (
+              <p className="mt-3 text-sm font-bold text-emerald-600">🎉 ¡Ya tienes tu premio! Muestra este mensaje en el restaurante.</p>
+            )}
+            <button
+              onClick={() => setShowStampModal(false)}
+              className="mt-4 w-full rounded-2xl bg-[#E8552A] py-3 text-sm font-bold text-white"
+            >
+              ¡Genial!
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

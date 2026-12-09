@@ -232,6 +232,7 @@ export interface Order {
   loyaltyRedeemed?: boolean; // true when a loyalty reward was applied at checkout
   loyaltyDiscount?: number; // amount discounted (already reflected in total)
   loyaltyCustomerId?: string; // id in loyalty_customers table
+  loyaltyRewardDescription?: string; // human-readable reward claimed (e.g. "Margarita gratis")
   createdAt: string;
 }
 
