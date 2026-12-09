@@ -562,6 +562,30 @@ export async function closeTableSession(id: string): Promise<TableSession | null
   const local = store().tableSessions.find((s) => s.id === id);
   if (local) local.status = "closed";
   await persistSession(session);
+
+  // Mark all open orders of this session as delivered
+  const orderIds = [...(session.orderIds ?? [])];
+  if (session.orderId && !orderIds.includes(session.orderId)) orderIds.push(session.orderId);
+  const OPEN: OrderStatus[] = ["pending_confirmation", "received", "preparing", "ready", "dispatched"];
+  await Promise.all(
+    orderIds.map(async (oid) => {
+      const o = store().orders.find((x) => x.id === oid);
+      const currentStatus = o?.status ?? "delivered";
+      if ((OPEN as string[]).includes(currentStatus)) {
+        await updateOrderStatus(oid, "delivered");
+      } else if (flags.supabase) {
+        // Order may be in Supabase only — fetch and check
+        const admin = getSupabaseAdmin();
+        if (admin) {
+          const { data } = await admin.from("orders").select("status").eq("id", oid).single();
+          if (data && (OPEN as string[]).includes(data.status)) {
+            await updateOrderStatus(oid, "delivered");
+          }
+        }
+      }
+    })
+  );
+
   return session;
 }
 
