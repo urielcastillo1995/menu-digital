@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { LoyaltyConfig, LoyaltyCustomer, LoyaltyEvent } from "@/lib/types";
+import type { LoyaltyConfig, LoyaltyCustomer, LoyaltyEvent, Product } from "@/lib/types";
 
 // ── Stamp card visual ────────────────────────────────────────────────────────
 
@@ -194,6 +194,7 @@ export default function LoyaltyView() {
   const [tab, setTab] = useState<"programa" | "clientes">("programa");
   const [config, setConfig] = useState<LoyaltyConfig | null>(null);
   const [customers, setCustomers] = useState<LoyaltyCustomer[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
@@ -204,11 +205,13 @@ export default function LoyaltyView() {
   const [stampsRequired, setStampsRequired] = useState(8);
   const [minPurchase, setMinPurchase] = useState(100);
   const [rewardDescription, setRewardDescription] = useState("Producto gratis");
+  const [rewardProductId, setRewardProductId] = useState<string>("");
 
   const load = useCallback(async () => {
-    const [configRes, custRes] = await Promise.all([
+    const [configRes, custRes, menuRes] = await Promise.all([
       fetch("/api/admin/loyalty").then((r) => r.json()),
       fetch("/api/admin/loyalty/customers").then((r) => r.json()),
+      fetch("/api/admin/menu-items").then((r) => r.json()),
     ]);
     if (configRes.config) {
       setConfig(configRes.config);
@@ -216,19 +219,29 @@ export default function LoyaltyView() {
       setStampsRequired(configRes.config.stampsRequired);
       setMinPurchase(configRes.config.minPurchase);
       setRewardDescription(configRes.config.rewardDescription);
+      setRewardProductId(configRes.config.rewardProductId ?? "");
     }
     setCustomers(custRes.customers ?? []);
+    setProducts((menuRes.products ?? []).filter((p: Product) => p.available !== false));
     setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  function handleProductSelect(productId: string) {
+    setRewardProductId(productId);
+    if (productId) {
+      const p = products.find((x) => x.id === productId);
+      if (p) setRewardDescription((p.name.es ?? Object.values(p.name)[0] ?? "") + " gratis");
+    }
+  }
 
   async function saveConfig() {
     setSaving(true);
     const res = await fetch("/api/admin/loyalty", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active, stampsRequired, minPurchase, rewardDescription }),
+      body: JSON.stringify({ active, stampsRequired, minPurchase, rewardDescription, rewardProductId: rewardProductId || null }),
     });
     const data = await res.json();
     if (data.config) setConfig(data.config);
@@ -282,10 +295,30 @@ export default function LoyaltyView() {
               </div>
 
               <div>
+                <label className="mb-1 block text-xs font-semibold text-neutral-500">Producto del premio</label>
+                <select
+                  value={rewardProductId}
+                  onChange={(e) => handleProductSelect(e.target.value)}
+                  className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-[#E8552A]"
+                >
+                  <option value="">— Descripcion libre (sin producto especifico) —</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name.es ?? Object.values(p.name)[0] ?? p.id}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-0.5 text-xs text-neutral-400">
+                  {rewardProductId ? "Producto especifico del menu seleccionado." : "O escribe una descripcion manual abajo."}
+                </p>
+              </div>
+
+              <div>
                 <label className="mb-1 block text-xs font-semibold text-neutral-500">Descripcion del premio</label>
                 <input value={rewardDescription} onChange={(e) => setRewardDescription(e.target.value)}
                   placeholder="Ej: Helado gratis, Postre a elegir..."
                   className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-[#E8552A]" />
+                <p className="mt-0.5 text-xs text-neutral-400">Este texto lo ven el cliente y el staff al canjear.</p>
               </div>
 
               <button onClick={saveConfig} disabled={saving} className="w-full rounded-xl bg-[#E8552A] py-2.5 text-sm font-bold text-white disabled:opacity-50">
@@ -299,7 +332,7 @@ export default function LoyaltyView() {
             <h2 className="mb-4 font-bold">Vista previa de la tarjeta</h2>
             <StampCard stamps={Math.min(3, stampsRequired)} required={stampsRequired} />
             <div className="mt-3 rounded-xl bg-neutral-50 p-3 text-xs text-neutral-600">
-              <p><strong>Premio:</strong> {rewardDescription || "—"}</p>
+              <p><strong>Premio:</strong> {rewardDescription || "—"}{rewardProductId && products.find((p) => p.id === rewardProductId) ? <span className="ml-1 rounded bg-emerald-100 px-1 text-emerald-700">producto del menu</span> : null}</p>
               <p><strong>Compra minima:</strong> ${minPurchase} por sello</p>
               <p className="mt-1 text-neutral-400">Los clientes ven su tarjeta en: <code className="rounded bg-neutral-200 px-1">/r/[slug]/sellos</code></p>
             </div>
