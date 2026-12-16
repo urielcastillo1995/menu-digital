@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { formatMoney } from "@/lib/currency";
 import type { CurrencyCode, OrderType } from "@/lib/types";
 
@@ -32,6 +32,10 @@ export default function AnalyticsDashboard({
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [selDay, setSelDay] = useState(now.getDate());
+  const dayScrollRef = useRef<HTMLDivElement>(null);
+  const scrollDays = (dir: -1 | 1) => {
+    dayScrollRef.current?.scrollBy({ left: dir * 180, behavior: "smooth" });
+  };
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
@@ -145,7 +149,13 @@ export default function AnalyticsDashboard({
               })}
             </div>
             {/* Scrollable day chip selector */}
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+            <div className="relative mt-3 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => scrollDays(-1)}
+                className="shrink-0 grid h-8 w-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-50 shadow-sm"
+              >‹</button>
+              <div ref={dayScrollRef} className="flex flex-1 gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
               {data.days.map((dd, i) => {
                 const dn = i + 1;
                 const on = dn === day;
@@ -170,6 +180,12 @@ export default function AnalyticsDashboard({
                   </button>
                 );
               })}
+              </div>
+              <button
+                type="button"
+                onClick={() => scrollDays(1)}
+                className="shrink-0 grid h-8 w-8 place-items-center rounded-full border border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-50 shadow-sm"
+              >›</button>
             </div>
           </>
         )}
