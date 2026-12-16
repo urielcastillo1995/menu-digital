@@ -46,10 +46,28 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
   const fmt = (n: number) => formatMoney(n, currency);
 
   const loadFloor = useCallback(async () => {
-    const res = await fetch("/api/admin/table-sessions");
-    const data = await res.json();
-    const ts: TableData[] = data.tables ?? [];
-    const ss: SessionRow[] = data.sessions ?? [];
+    const [sessRes, tabRes] = await Promise.all([
+      fetch("/api/admin/table-sessions"),
+      fetch("/api/admin/tables"),
+    ]);
+    const sessData = await sessRes.json();
+    const tabData = await tabRes.json();
+    const ss: SessionRow[] = sessData.sessions ?? [];
+    const occupiedSet = new Set(ss.map((s) => s.mesa));
+    const rawTables = tabData.tables ?? [];
+    const ts: TableData[] = rawTables.map((t: any) => {
+      const mesaId = t.label?.match(/\d+/)?.[0] ?? t.code ?? t.id;
+      return {
+        id: t.id,
+        label: t.label,
+        mesa: mesaId,
+        occupied: occupiedSet.has(mesaId),
+        room: t.room ?? "Principal",
+        posX: t.posX ?? 0,
+        posY: t.posY ?? 0,
+        shape: t.shape,
+      };
+    });
     setTables(ts);
     setSessions(ss);
     const roomSet = [...new Set(ts.map((t) => t.room ?? "Principal"))];
