@@ -92,15 +92,26 @@ export default function FloorMap({ rows, selected, onSelect, onSeat, onFree, loa
       {/* Room tabs */}
       {rooms.length > 1 && (
         <div className="flex gap-1 overflow-x-auto border-b px-3 py-2">
-          {rooms.map((r) => (
-            <button
-              key={r}
-              onClick={() => setActiveRoom(r)}
-              className={`shrink-0 rounded-full px-4 py-1 text-xs font-semibold transition-colors ${activeRoom === r ? "bg-[#E8552A] text-white" : "bg-neutral-100 text-neutral-500 hover:bg-neutral-200"}`}
-            >
-              {r}
-            </button>
-          ))}
+          {rooms.map((r) => {
+            const roomCount = tables
+              .filter((t) => (t.room ?? "Principal") === r)
+              .filter((t) => sessionByLabel.has(t.label))
+              .length;
+            return (
+              <button
+                key={r}
+                onClick={() => setActiveRoom(r)}
+                className={`relative shrink-0 rounded-full px-4 py-1 text-xs font-semibold transition-colors ${activeRoom === r ? "bg-[#E8552A] text-white" : "bg-neutral-100 text-neutral-500 hover:bg-neutral-200"}`}
+              >
+                {r}
+                {roomCount > 0 && (
+                  <span className={`absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold ${activeRoom === r ? "bg-white text-[#E8552A]" : "bg-[#E8552A] text-white"}`}>
+                    {roomCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 
