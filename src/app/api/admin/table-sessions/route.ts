@@ -36,7 +36,7 @@ export async function GET() {
     // All configured tables + whether each is currently occupied/reserved.
     tables: tables.map((t) => {
       const mesaId = t.label.match(/\d+/)?.[0] ?? t.code;
-      return { id: t.id, label: t.label, mesa: mesaId, occupied: occupied.has(mesaId) };
+      return { id: t.id, label: t.label, mesa: mesaId, occupied: occupied.has(mesaId), room: t.room ?? "Principal" };
     }),
   });
 }

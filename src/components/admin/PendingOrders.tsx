@@ -8,7 +8,7 @@ import type { Order, PaymentMethod, OrderType } from "@/lib/types";
 const TYPE_LABEL: Record<OrderType, string> = { dine_in: "🍴 Comer aquí", pickup: "🥡 Para llevar", delivery: "🛵 A domicilio", walk_in: "🛒 Venta caja" };
 const PAY_LABEL: Record<PaymentMethod, string> = { card: "💳 Tarjeta", transfer: "🏦 Transferencia", cash: "💵 Efectivo", cod: "💵 Efectivo contra entrega" };
 
-interface TableInfo { id: string; label: string; mesa: string; occupied: boolean }
+interface TableInfo { id: string; label: string; mesa: string; occupied: boolean; room: string }
 
 export default function PendingOrders({ restaurantName }: { restaurantName?: string }) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -357,18 +357,27 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
             {tables.length === 0 ? (
               <p className="py-4 text-center text-sm text-neutral-400">No hay mesas configuradas. Agrégalas en "QR mesas".</p>
             ) : (
-              <div className="grid grid-cols-3 gap-2">
-                {tables.map((t) => (
-                  <button key={t.id} type="button" disabled={t.occupied}
-                    onClick={() => setSelected(t)}
-                    className={`rounded-xl border px-2 py-3 text-sm font-semibold ${
-                      t.occupied ? "cursor-not-allowed border-neutral-100 bg-neutral-100 text-neutral-300"
-                      : selected?.id === t.id ? "border-[#E8552A] bg-[#E8552A]/10 text-[#E8552A]"
-                      : "border-neutral-200 text-neutral-700 hover:border-[#E8552A]"
-                    }`}>
-                    {t.label}
-                    {t.occupied && <span className="block text-[10px] font-normal">ocupada</span>}
-                  </button>
+              <div className="max-h-72 overflow-y-auto space-y-3">
+                {[...new Set(tables.map((t) => t.room))].map((room) => (
+                  <div key={room}>
+                    {[...new Set(tables.map((t) => t.room))].length > 1 && (
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">{room}</p>
+                    )}
+                    <div className="grid grid-cols-3 gap-2">
+                      {tables.filter((t) => t.room === room).map((t) => (
+                        <button key={t.id} type="button" disabled={t.occupied}
+                          onClick={() => setSelected(t)}
+                          className={`rounded-xl border px-2 py-3 text-sm font-semibold ${
+                            t.occupied ? "cursor-not-allowed border-neutral-100 bg-neutral-100 text-neutral-300"
+                            : selected?.id === t.id ? "border-[#E8552A] bg-[#E8552A]/10 text-[#E8552A]"
+                            : "border-neutral-200 text-neutral-700 hover:border-[#E8552A]"
+                          }`}>
+                          {t.label}
+                          {t.occupied && <span className="block text-[10px] font-normal">ocupada</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
