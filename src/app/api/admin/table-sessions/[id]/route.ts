@@ -40,10 +40,27 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const people = Array.from(groups.entries()).map(([eater, g]) => ({ eater, subtotal: g.subtotal, lines: g.lines }));
   const total = people.reduce((s, g) => s + g.subtotal, 0);
 
+  // Try to find customer phone from any order placed at this table
+  let customerPhone: string | null = null;
+  if (ts.orderIds?.length) {
+    try {
+      const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+      const { flags } = await import("@/lib/env");
+      if (flags.supabase) {
+        const db = getSupabaseAdmin();
+        if (db) {
+          const { data } = await db.from("orders").select("customer_phone").in("id", ts.orderIds).not("customer_phone", "is", null).limit(1);
+          customerPhone = data?.[0]?.customer_phone ?? null;
+        }
+      }
+    } catch { /* non-critical */ }
+  }
+
   return NextResponse.json({
     table: { id: ts.id, mesa: ts.mesa, label, partySize: ts.partySize, people: ts.participants.length, createdAt: ts.createdAt },
     people,
     total,
+    customerPhone,
     restaurant: { name: restaurant.name, phone: restaurant.phone ?? null, slug: restaurant.slug, currency: restaurant.baseCurrency },
   });
 }

@@ -27,6 +27,7 @@ interface Bill {
   table: { id: string; mesa: string; label: string; partySize: number; people: number; createdAt: string };
   people: BillPerson[];
   total: number;
+  customerPhone?: string | null;
   restaurant: { name: string; phone: string | null; slug: string; currency: CurrencyCode };
 }
 
@@ -79,9 +80,14 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
     setSelected(id);
     setBill(null);
     setLoadingBill(true);
+    setClosePhone("");
     try {
       const res = await fetch(`/api/admin/table-sessions/${id}`);
-      if (res.ok) setBill(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        setBill(data);
+        if (data.customerPhone) setClosePhone(data.customerPhone);
+      }
     } finally {
       setLoadingBill(false);
     }
@@ -213,7 +219,10 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
 
             {/* Optional phone for loyalty stamp */}
             <div className="mt-4 rounded-xl border border-dashed border-neutral-200 p-3">
-              <label className="mb-1 block text-xs font-semibold text-neutral-500">⭐ Telefono del cliente (opcional, para sellos de fidelizacion)</label>
+              <label className="mb-1 block text-xs font-semibold text-neutral-500">
+                ⭐ Teléfono del cliente (para sellos de fidelización)
+                {closePhone && <span className="ml-1 font-normal text-emerald-600">· capturado del pedido</span>}
+              </label>
               <input
                 type="tel"
                 value={closePhone}
