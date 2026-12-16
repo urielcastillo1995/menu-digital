@@ -179,11 +179,12 @@ export default function OrderStatusView({
           </div>
         )}
 
-        {/* "En camino" highlight when dispatched for delivery */}
+        {/* "En camino" highlight when dispatched for delivery + confirm button */}
         {order.status === "dispatched" && order.type === "delivery" && (
-          <div className="mt-4 rounded-2xl bg-blue-100 px-4 py-3 text-center">
+          <div className="mt-4 rounded-2xl bg-blue-100 px-4 py-4 text-center">
             <p className="text-base font-bold text-blue-800">🛵 ¡Tu pedido va en camino!</p>
             <p className="mt-0.5 text-xs text-blue-700">El repartidor ya salió hacia tu dirección.</p>
+            <ConfirmDeliveryButton orderId={order.id} onConfirmed={() => setOrder((o) => ({ ...o, status: "delivered" }))} />
           </div>
         )}
         {/* "Listo para recoger" highlight when dispatched for pickup */}
@@ -375,5 +376,32 @@ export default function OrderStatusView({
         </div>
       )}
     </div>
+  );
+}
+
+function ConfirmDeliveryButton({ orderId, onConfirmed }: { orderId: string; onConfirmed: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  async function confirm() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/confirm-delivery`, { method: "POST" });
+      if (res.ok) { setDone(true); onConfirmed(); }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done) return <p className="mt-3 text-sm font-semibold text-blue-900">✓ ¡Gracias por confirmar!</p>;
+
+  return (
+    <button
+      onClick={confirm}
+      disabled={busy}
+      className="mt-3 w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60"
+    >
+      {busy ? "…" : "✅ Confirmar que lo recibí"}
+    </button>
   );
 }
