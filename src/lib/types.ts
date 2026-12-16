@@ -57,12 +57,22 @@ export interface DayHours {
 }
 export type WeeklyHours = Record<Weekday, DayHours>;
 
+export type MenuLayout = "grid" | "list" | "minimal";
+export type CardRadius = "sm" | "md" | "lg" | "xl";
+export type CardShadow = "none" | "sm" | "md";
+export type FontKey = "inter" | "playfair" | "oswald" | "lato" | "cormorant";
+
 export interface Brand {
   logoUrl?: string;
   bannerUrl?: string;
   primaryColor: string; // hex, drives --brand
   accentColor?: string;
-  fontFamily?: string;
+  fontFamily?: FontKey;
+  bgColor?: string;        // page background
+  cardBg?: string;         // product card background
+  cardRadius?: CardRadius; // border-radius of product cards
+  cardShadow?: CardShadow; // shadow of product cards
+  productLayout?: MenuLayout; // how products are displayed
   description?: I18nText;
   hoursWeekly?: WeeklyHours; // structured opening hours (stored in brand jsonb)
   transfer?: { bank?: string; clabe?: string; holder?: string }; // datos para pago por transferencia

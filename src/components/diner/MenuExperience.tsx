@@ -73,12 +73,51 @@ export default function MenuExperience({ restaurant, categories, products, table
     return () => clearInterval(iv);
   }, [restaurant.brand.hoursWeekly, restaurant.brand.manualClosedDate, settings.locale]);
 
-  // Apply brand color + a11y classes
+  // Apply brand color + a11y classes + theme
   useEffect(() => {
-    document.documentElement.style.setProperty("--brand", restaurant.brand.primaryColor);
+    const { primaryColor, bgColor, cardBg, cardRadius, cardShadow, fontFamily } = restaurant.brand;
+    const root = document.documentElement;
+    root.style.setProperty("--brand", primaryColor);
+    root.style.setProperty("--menu-bg", bgColor ?? "#faf8f5");
+    root.style.setProperty("--card-bg", cardBg ?? "#ffffff");
+    const radiusMap = { sm: "8px", md: "16px", lg: "24px", xl: "9999px" };
+    root.style.setProperty("--card-radius", radiusMap[cardRadius ?? "md"]);
+    const shadowMap = {
+      none: "none",
+      sm: "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+      md: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+    };
+    root.style.setProperty("--card-shadow", shadowMap[cardShadow ?? "sm"]);
+
+    // Load Google Font dynamically
+    const fontCssMap: Record<string, string> = {
+      playfair: "Playfair+Display:wght@400;600;700",
+      oswald: "Oswald:wght@400;500;600",
+      lato: "Lato:wght@400;700",
+      cormorant: "Cormorant+Garamond:wght@400;600;700",
+    };
+    const fontFamilyMap: Record<string, string> = {
+      inter: "",
+      playfair: "'Playfair Display', serif",
+      oswald: "'Oswald', sans-serif",
+      lato: "'Lato', sans-serif",
+      cormorant: "'Cormorant Garamond', serif",
+    };
+    if (fontFamily && fontFamily !== "inter" && fontCssMap[fontFamily]) {
+      let link = document.getElementById("gfont-custom") as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement("link");
+        link.id = "gfont-custom";
+        link.rel = "stylesheet";
+        document.head.appendChild(link);
+      }
+      link.href = `https://fonts.googleapis.com/css2?family=${fontCssMap[fontFamily]}&display=swap`;
+    }
+    root.style.setProperty("--menu-font", fontFamilyMap[fontFamily ?? "inter"] || "");
+
     document.body.classList.toggle("a11y-large", settings.largeText);
     document.body.classList.toggle("a11y-contrast", settings.highContrast);
-  }, [restaurant.brand.primaryColor, settings.largeText, settings.highContrast]);
+  }, [restaurant.brand, settings.largeText, settings.highContrast]);
 
   // Live FX rates (falls back silently)
   useEffect(() => {
@@ -139,8 +178,10 @@ export default function MenuExperience({ restaurant, categories, products, table
     return <div className="grid min-h-screen place-items-center text-neutral-400">…</div>;
   }
 
+  const layout = restaurant.brand.productLayout ?? "grid";
+
   return (
-    <div className="mx-auto min-h-screen max-w-md bg-[#faf8f5] pb-28">
+    <div className="mx-auto min-h-screen max-w-md pb-28" style={{ background: "var(--menu-bg)", fontFamily: "var(--menu-font)" }}>
       {/* Banner */}
       <div className="relative h-40 w-full overflow-hidden bg-neutral-200">
         {restaurant.brand.bannerUrl && (
@@ -318,7 +359,7 @@ export default function MenuExperience({ restaurant, categories, products, table
             <h2 className="mb-2 px-1 text-sm font-bold uppercase tracking-wide text-neutral-500">
               {t(cat.name, settings.locale)}
             </h2>
-            <div className="grid grid-cols-1 gap-3">
+            <div className={layout === "grid" ? "grid grid-cols-1 gap-3" : "flex flex-col gap-2"}>
               {items.map((p) => (
                 <ProductCard
                   key={p.id}
@@ -332,6 +373,7 @@ export default function MenuExperience({ restaurant, categories, products, table
                   isFavorite={settings.favorites.includes(p.id)}
                   onToggleFavorite={() => toggleFavorite(p.id)}
                   nameOf={nameOf}
+                  cardLayout={layout}
                   onAdd={(opt) =>
                     cart.add({
                       productId: p.id,

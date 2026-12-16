@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { CurrencyCode, Locale, Product, UpsellOption } from "@/lib/types";
+import type { CurrencyCode, Locale, MenuLayout, Product, UpsellOption } from "@/lib/types";
 import { t, ui } from "@/lib/i18n";
 import { convert, formatMoney } from "@/lib/currency";
 import { tagText, type ResolvedMenu } from "@/lib/tags";
@@ -18,11 +18,18 @@ interface Props {
   onToggleFavorite: () => void;
   onAdd: (upsell?: UpsellOption) => void;
   nameOf: (id: string) => string;
+  cardLayout?: MenuLayout;
 }
+
+const cardStyle = {
+  background: "var(--card-bg)",
+  borderRadius: "var(--card-radius)",
+  boxShadow: "var(--card-shadow)",
+};
 
 export default function ProductCard({
   product, locale, currency, baseCurrency, rates, showVideo, menu,
-  isFavorite, onToggleFavorite, onAdd, nameOf,
+  isFavorite, onToggleFavorite, onAdd, nameOf, cardLayout = "grid",
 }: Props) {
   const [flipped, setFlipped] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -51,12 +58,96 @@ export default function ProductCard({
       ? formatMoney(convert(product.price, baseCurrency, currency, rates), currency)
       : null;
 
+  // ── LIST layout ──────────────────────────────────────────────────────────
+  if (cardLayout === "list") {
+    return (
+      <>
+        <div
+          className={`flex overflow-hidden border border-black/5 ${soldOut ? "opacity-60" : ""}`}
+          style={cardStyle}
+        >
+          {/* Thumbnail */}
+          <div className="relative h-24 w-24 shrink-0 bg-neutral-100">
+            {product.videoUrl && showVideo ? (
+              <video src={product.videoUrl} className="h-full w-full object-cover" muted loop playsInline autoPlay />
+            ) : product.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={product.imageUrl} alt={t(product.name, locale)} className="h-full w-full object-cover" loading="lazy" />
+            ) : (
+              <div className="flex h-full items-center justify-center text-2xl">🍽️</div>
+            )}
+            {soldOut && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                <span className="text-[10px] font-bold text-white">{T.soldOut}</span>
+              </div>
+            )}
+          </div>
+          {/* Content */}
+          <div className="flex flex-1 items-center gap-2 px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold leading-tight">{t(product.name, locale)}</h3>
+              <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-500">{t(product.description, locale)}</p>
+              <div className="mt-1 font-bold text-brand text-sm">{basePriceLabel}</div>
+            </div>
+            <button
+              type="button"
+              disabled={soldOut}
+              onClick={handleAdd}
+              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-white transition-colors disabled:opacity-40 ${added ? "bg-emerald-600" : "bg-brand"}`}
+              style={added ? undefined : { color: "var(--brand-fg)" }}
+            >
+              {added ? "✓" : "+"}
+            </button>
+          </div>
+        </div>
+        {choosing && <UpsellSheet product={product} locale={locale} baseCurrency={baseCurrency} upsells={upsells} nameOf={nameOf} onChoose={choose} onClose={() => setChoosing(false)} />}
+      </>
+    );
+  }
+
+  // ── MINIMAL layout ───────────────────────────────────────────────────────
+  if (cardLayout === "minimal") {
+    return (
+      <>
+        <div
+          className={`flex items-center gap-3 border-b border-neutral-100 px-1 py-3 ${soldOut ? "opacity-60" : ""}`}
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-2">
+              <h3 className="text-sm font-semibold leading-tight">{t(product.name, locale)}</h3>
+              {menu.sections.diet && product.dietTags.slice(0, 2).map((d) => {
+                const tt = tagText("diet", d, menu.diet, locale);
+                return <span key={d} className="text-xs" title={tt.label}>{tt.emoji}</span>;
+              })}
+            </div>
+            <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-500">{t(product.description, locale)}</p>
+          </div>
+          <div className="shrink-0 text-right">
+            <div className="font-bold text-brand">{basePriceLabel}</div>
+            <button
+              type="button"
+              disabled={soldOut}
+              onClick={handleAdd}
+              className={`mt-1 rounded-lg px-3 py-1 text-xs font-semibold text-white transition-colors disabled:opacity-40 ${added ? "bg-emerald-600" : "bg-brand"}`}
+              style={added ? undefined : { color: "var(--brand-fg)" }}
+            >
+              {added ? "✓" : `+ ${T.addToCart}`}
+            </button>
+          </div>
+        </div>
+        {choosing && <UpsellSheet product={product} locale={locale} baseCurrency={baseCurrency} upsells={upsells} nameOf={nameOf} onChoose={choose} onClose={() => setChoosing(false)} />}
+      </>
+    );
+  }
+
+  // ── GRID layout (default) ────────────────────────────────────────────────
   return (
     <div className={`flip-card ${flipped ? "flipped" : ""}`}>
-      <div className="flip-inner rounded-2xl shadow-sm" style={{ minHeight: 280 }}>
+      <div className="flip-inner shadow-sm" style={{ minHeight: 280, borderRadius: "var(--card-radius)" }}>
         {/* FRONT */}
         <div
-          className={`flip-face bg-white rounded-2xl overflow-hidden border border-black/5 ${soldOut ? "opacity-60" : ""}`}
+          className={`flip-face overflow-hidden border border-black/5 ${soldOut ? "opacity-60" : ""}`}
+          style={cardStyle}
         >
           <div
             role="button"
@@ -170,7 +261,7 @@ export default function ProductCard({
         </div>
 
         {/* BACK */}
-        <div className="flip-face flip-back rounded-2xl border border-black/5 bg-white p-4">
+        <div className="flip-face flip-back border border-black/5 p-4" style={cardStyle}>
           <div className="flex items-center justify-between">
             <h3 className="font-semibold">{t(product.name, locale)}</h3>
             <button type="button" onClick={() => setFlipped(false)} className="text-sm text-neutral-400">✕</button>
@@ -225,55 +316,45 @@ export default function ProductCard({
       </div>
 
       {/* Upsell chooser */}
-      {choosing && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setChoosing(false)}>
-          <div
-            className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 sm:rounded-3xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-1 flex items-center justify-between">
-              <h3 className="text-base font-bold">{t(product.name, locale)}</h3>
-              <button type="button" onClick={() => setChoosing(false)} className="text-neutral-400">✕</button>
-            </div>
-            <p className="mb-3 text-sm text-neutral-500">¿Cómo lo quieres?</p>
+      {choosing && <UpsellSheet product={product} locale={locale} baseCurrency={baseCurrency} upsells={upsells} nameOf={nameOf} onChoose={choose} onClose={() => setChoosing(false)} />}
+    </div>
+  );
+}
 
-            {/* Base option */}
-            <button
-              type="button"
-              onClick={() => choose()}
-              className="mb-2 flex w-full items-center justify-between rounded-2xl border border-neutral-200 px-4 py-3 text-left hover:border-brand"
-            >
-              <span className="text-sm font-semibold">Solo así</span>
-              <span className="text-sm font-bold">{formatMoney(product.price, baseCurrency)}</span>
-            </button>
-
-            {/* Upsell options */}
-            {upsells.map((o) => {
-              const total = product.price + o.price;
-              const included = o.productIds.map(nameOf).filter(Boolean);
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => choose(o)}
-                  className="mb-2 flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-brand/40 bg-brand/5 px-4 py-3 text-left hover:border-brand"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold">⭐ {t(o.name, locale)}</span>
-                    {included.length > 0 && (
-                      <span className="block truncate text-xs text-neutral-500">Incluye: {included.join(", ")}</span>
-                    )}
-                    {o.price > 0 && (
-                      <span className="block text-xs font-medium text-brand">+ {formatMoney(o.price, baseCurrency)}</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-sm font-bold">{formatMoney(total, baseCurrency)}</span>
-                </button>
-              );
-            })}
-          </div>
+function UpsellSheet({ product, locale, baseCurrency, upsells, nameOf, onChoose, onClose }: {
+  product: Product; locale: Locale; baseCurrency: CurrencyCode;
+  upsells: UpsellOption[]; nameOf: (id: string) => string;
+  onChoose: (opt?: UpsellOption) => void; onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-1 flex items-center justify-between">
+          <h3 className="text-base font-bold">{t(product.name, locale)}</h3>
+          <button type="button" onClick={onClose} className="text-neutral-400">✕</button>
         </div>
-      )}
+        <p className="mb-3 text-sm text-neutral-500">¿Cómo lo quieres?</p>
+        <button type="button" onClick={() => onChoose()}
+          className="mb-2 flex w-full items-center justify-between rounded-2xl border border-neutral-200 px-4 py-3 text-left hover:border-brand">
+          <span className="text-sm font-semibold">Solo así</span>
+          <span className="text-sm font-bold">{formatMoney(product.price, baseCurrency)}</span>
+        </button>
+        {upsells.map((o) => {
+          const total = product.price + o.price;
+          const included = o.productIds.map(nameOf).filter(Boolean);
+          return (
+            <button key={o.id} type="button" onClick={() => onChoose(o)}
+              className="mb-2 flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-brand/40 bg-brand/5 px-4 py-3 text-left hover:border-brand">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold">⭐ {t(o.name, locale)}</span>
+                {included.length > 0 && <span className="block truncate text-xs text-neutral-500">Incluye: {included.join(", ")}</span>}
+                {o.price > 0 && <span className="block text-xs font-medium text-brand">+ {formatMoney(o.price, baseCurrency)}</span>}
+              </span>
+              <span className="shrink-0 text-sm font-bold">{formatMoney(total, baseCurrency)}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
