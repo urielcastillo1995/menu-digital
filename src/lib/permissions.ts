@@ -11,6 +11,7 @@ export const SECTIONS = [
   { key: "summary", href: "/admin", label: "Resumen", icon: "📊" },
   { key: "orders", href: "/admin/orders", label: "Pedidos", icon: "🧾" },
   { key: "caja", href: "/admin/caja", label: "Caja", icon: "💵" },
+  { key: "waiter", href: "/admin/mesero", label: "Mesero", icon: "🛎️" },
   { key: "menu", href: "/admin/menu", label: "Menú", icon: "🍽️" },
   { key: "tags", href: "/admin/tags", label: "Etiquetas", icon: "🏷️" },
   { key: "preview", href: "/admin/preview", label: "Vista previa", icon: "👀" },
@@ -29,7 +30,7 @@ export const ALL_SECTIONS: SectionKey[] = SECTIONS.map((s) => s.key);
 /** Quick templates the owner can start from, then fine-tune the checkboxes. */
 export const PRESETS: { key: string; label: string; hint: string; sections: SectionKey[] }[] = [
   { key: "admin", label: "Administrador", hint: "Acceso total", sections: ALL_SECTIONS },
-  { key: "mesero", label: "Mesero", hint: "Pedidos, menú, mesas y resumen", sections: ["summary", "orders", "menu", "preview", "qr"] },
+  { key: "mesero", label: "Mesero", hint: "Tomar pedidos por mesa, ver menú y resumen", sections: ["summary", "waiter", "orders", "menu", "preview", "qr"] },
   { key: "cocina", label: "Cocina", hint: "Solo pedidos y menú", sections: ["orders", "menu"] },
   { key: "caja", label: "Caja", hint: "Cuentas por mesa e impresión de tickets", sections: ["caja", "orders"] },
   { key: "custom", label: "Personalizado", hint: "Tú eliges cada acceso", sections: [] },

@@ -1,0 +1,338 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { formatMoney } from "@/lib/currency";
+import type { Category, CurrencyCode, Product } from "@/lib/types";
+
+const CELL = 72;
+
+interface TableData {
+  id: string; label: string; mesa: string; occupied: boolean; room: string;
+  posX?: number; posY?: number; shape?: string;
+}
+interface SessionRow {
+  id: string; label: string; mesa: string; partySize: number; status: string;
+  people: number; rounds: number; hasItems: boolean;
+}
+interface CartLine { product: Product; qty: number; forName: string; notes: string; }
+
+function tableColor(occupied: boolean, status?: string): string {
+  if (!occupied) return "bg-emerald-500 hover:bg-emerald-600";
+  if (status === "reserved") return "bg-amber-400 hover:bg-amber-500";
+  return "bg-red-500 hover:bg-red-600";
+}
+
+export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCode }) {
+  const [tables, setTables] = useState<TableData[]>([]);
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [rooms, setRooms] = useState<string[]>(["Principal"]);
+  const [activeRoom, setActiveRoom] = useState("Principal");
+  const [loading, setLoading] = useState(true);
+
+  // Order panel state
+  const [selectedMesa, setSelectedMesa] = useState<string | null>(null);
+  const [selectedLabel, setSelectedLabel] = useState<string>("");
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [activeCat, setActiveCat] = useState("all");
+  const [search, setSearch] = useState("");
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [defaultName, setDefaultName] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const fmt = (n: number) => formatMoney(n, currency);
+
+  const loadFloor = useCallback(async () => {
+    const res = await fetch("/api/admin/table-sessions");
+    const data = await res.json();
+    const ts: TableData[] = data.tables ?? [];
+    const ss: SessionRow[] = data.sessions ?? [];
+    setTables(ts);
+    setSessions(ss);
+    const roomSet = [...new Set(ts.map((t) => t.room ?? "Principal"))];
+    setRooms(roomSet.length ? roomSet : ["Principal"]);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadFloor();
+    const t = setInterval(loadFloor, 20000);
+    return () => clearInterval(t);
+  }, [loadFloor]);
+
+  useEffect(() => {
+    if (!selectedMesa) return;
+    setMenuLoading(true);
+    fetch("/api/admin/menu-items")
+      .then((r) => r.json())
+      .then((d) => {
+        setCategories(d.categories ?? []);
+        setProducts((d.products ?? []).filter((p: Product) => p.available !== false));
+      })
+      .finally(() => setMenuLoading(false));
+    setTimeout(() => searchRef.current?.focus(), 150);
+  }, [selectedMesa]);
+
+  const sessionByMesa = new Map<string, SessionRow>();
+  for (const s of sessions) sessionByMesa.set(s.mesa, s);
+
+  const roomTables = tables.filter((t) => (t.room ?? "Principal") === activeRoom);
+  const maxCol = roomTables.length ? Math.max(...roomTables.map((t) => t.posX ?? 0)) : 1;
+  const maxRow = roomTables.length ? Math.max(...roomTables.map((t) => t.posY ?? 0)) : 1;
+  const canvasCols = Math.max(maxCol + 2, 3);
+  const canvasRows = Math.max(maxRow + 2, 2);
+
+  function openTable(t: TableData) {
+    setSelectedMesa(t.mesa);
+    setSelectedLabel(t.label);
+    setCart([]);
+    setSearch("");
+    setActiveCat("all");
+    setSent(false);
+  }
+
+  const filtered = products.filter((p) => {
+    const matchCat = activeCat === "all" || p.categoryId === activeCat;
+    const q = search.toLowerCase();
+    const matchSearch = !q || (p.name.es ?? "").toLowerCase().includes(q) || (p.name.en ?? "").toLowerCase().includes(q);
+    return matchCat && matchSearch;
+  });
+
+  function addToCart(p: Product) {
+    setCart((cur) => {
+      const existing = cur.find((l) => l.product.id === p.id && l.forName === defaultName && l.notes === "");
+      if (existing) return cur.map((l) => l === existing ? { ...l, qty: l.qty + 1 } : l);
+      return [...cur, { product: p, qty: 1, forName: defaultName, notes: "" }];
+    });
+  }
+
+  function changeQty(idx: number, delta: number) {
+    setCart((cur) => {
+      const next = cur.map((l, i) => i === idx ? { ...l, qty: l.qty + delta } : l);
+      return next.filter((l) => l.qty > 0);
+    });
+  }
+
+  const total = cart.reduce((s, l) => s + l.product.price * l.qty, 0);
+
+  async function sendOrder() {
+    if (!selectedMesa || cart.length === 0) return;
+    setSending(true);
+    try {
+      const items = cart.map((l) => ({
+        productId: l.product.id,
+        name: l.product.name.es ?? l.product.name.en ?? "",
+        qty: l.qty,
+        unitPrice: l.product.price,
+        forName: l.forName || undefined,
+        notes: l.notes || undefined,
+      }));
+      await fetch("/api/admin/waiter-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mesa: selectedMesa, items }),
+      });
+      setSent(true);
+      setCart([]);
+      await loadFloor();
+      setTimeout(() => {
+        setSelectedMesa(null);
+        setSent(false);
+      }, 1500);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  // Floor map view
+  if (!selectedMesa) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h1 className="text-xl font-black">Tomar pedido</h1>
+          <p className="text-sm text-neutral-500">Toca una mesa para agregar platillos y enviarlos a cocina.</p>
+        </div>
+
+        <div className="rounded-2xl bg-white shadow-sm overflow-hidden">
+          {/* Legend */}
+          <div className="flex items-center gap-4 border-b px-4 py-2 text-xs text-neutral-500">
+            <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded bg-emerald-500"></span>Libre</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded bg-red-500"></span>Ocupada</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded bg-amber-400"></span>Reservada</span>
+          </div>
+
+          {/* Room tabs */}
+          {rooms.length > 1 && (
+            <div className="flex gap-1 overflow-x-auto border-b px-3 py-2">
+              {rooms.map((r) => {
+                const count = tables.filter((t) => (t.room ?? "Principal") === r && sessionByMesa.has(t.mesa)).length;
+                return (
+                  <button key={r} onClick={() => setActiveRoom(r)}
+                    className={`relative shrink-0 rounded-full px-4 py-1 text-xs font-semibold transition-colors ${activeRoom === r ? "bg-[#E8552A] text-white" : "bg-neutral-100 text-neutral-500 hover:bg-neutral-200"}`}>
+                    {r}
+                    {count > 0 && (
+                      <span className={`absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold ${activeRoom === r ? "bg-white text-[#E8552A]" : "bg-[#E8552A] text-white"}`}>{count}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Canvas */}
+          <div className="overflow-auto p-3">
+            {loading ? (
+              <div className="flex h-40 items-center justify-center text-sm text-neutral-400">Cargando mesas…</div>
+            ) : (
+              <div className="relative bg-neutral-50 rounded-xl" style={{ width: canvasCols * CELL, height: canvasRows * CELL }}>
+                {roomTables.map((t) => {
+                  const session = sessionByMesa.get(t.mesa);
+                  const w = t.shape === "rectangle" ? Math.round(CELL * 1.75) - 8 : CELL - 10;
+                  const h = CELL - 10;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => openTable(t)}
+                      style={{ position: "absolute", left: (t.posX ?? 0) * CELL + 4, top: (t.posY ?? 0) * CELL + 4, width: w, height: h }}
+                      className={`flex flex-col items-center justify-center rounded-xl text-white font-bold text-sm shadow transition-transform active:scale-95 ${tableColor(t.occupied, session?.status)}`}
+                    >
+                      <span>{t.label}</span>
+                      {session && <span className="text-[9px] font-normal opacity-80">{session.people}p · R{session.rounds}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Order panel
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <button onClick={() => setSelectedMesa(null)} className="rounded-xl border border-neutral-200 px-3 py-1.5 text-sm text-neutral-600 hover:bg-white">
+          ← Mesas
+        </button>
+        <div>
+          <h2 className="text-lg font-black">{selectedLabel}</h2>
+          {sessionByMesa.has(selectedMesa) && (
+            <p className="text-xs text-neutral-500">Mesa activa · {sessionByMesa.get(selectedMesa)!.rounds} ronda(s) enviadas</p>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3 lg:flex-row">
+        {/* Left: menu picker */}
+        <div className="flex-1 rounded-2xl bg-white p-3 shadow-sm">
+          <div className="mb-2 flex gap-2">
+            <input
+              ref={searchRef}
+              type="search"
+              placeholder="Buscar platillo…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="flex-1 rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none focus:border-[#E8552A]"
+            />
+            <input
+              type="text"
+              placeholder="Para quién (opcional)"
+              value={defaultName}
+              onChange={(e) => setDefaultName(e.target.value)}
+              className="w-36 rounded-xl border border-neutral-200 px-3 py-1.5 text-sm outline-none focus:border-[#E8552A]"
+            />
+          </div>
+
+          {/* Category tabs */}
+          <div className="mb-2 flex gap-1 overflow-x-auto pb-1">
+            <button onClick={() => setActiveCat("all")}
+              className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold ${activeCat === "all" ? "bg-[#E8552A] text-white" : "bg-neutral-100 text-neutral-500"}`}>
+              Todo
+            </button>
+            {categories.map((c) => (
+              <button key={c.id} onClick={() => setActiveCat(c.id)}
+                className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold ${activeCat === c.id ? "bg-[#E8552A] text-white" : "bg-neutral-100 text-neutral-500"}`}>
+                {c.name.es ?? c.name.en}
+              </button>
+            ))}
+          </div>
+
+          {/* Products grid */}
+          {menuLoading ? (
+            <div className="flex h-40 items-center justify-center text-sm text-neutral-400">Cargando menú…</div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {filtered.map((p) => (
+                <button key={p.id} onClick={() => addToCart(p)}
+                  className="flex flex-col rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 text-left transition hover:border-[#E8552A] hover:bg-orange-50 active:scale-95">
+                  <span className="text-sm font-semibold leading-tight">{p.name.es ?? p.name.en}</span>
+                  <span className="mt-1 text-xs font-bold text-[#E8552A]">{fmt(p.price)}</span>
+                </button>
+              ))}
+              {filtered.length === 0 && (
+                <p className="col-span-3 py-8 text-center text-sm text-neutral-400">Sin resultados</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Right: cart */}
+        <div className="w-full lg:w-72 rounded-2xl bg-white p-3 shadow-sm flex flex-col">
+          <p className="mb-2 text-xs font-semibold text-neutral-500 uppercase tracking-wide">Pedido a cocina</p>
+
+          {cart.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center py-10 text-sm text-neutral-400">
+              Toca un platillo para agregarlo
+            </div>
+          ) : (
+            <ul className="flex-1 space-y-2 overflow-y-auto">
+              {cart.map((l, i) => (
+                <li key={i} className="flex items-start gap-2 rounded-xl bg-neutral-50 p-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate">{l.product.name.es ?? l.product.name.en}</p>
+                    {l.forName && <p className="text-xs text-neutral-400">Para: {l.forName}</p>}
+                    <input
+                      type="text"
+                      placeholder="Nota (sin cebolla…)"
+                      value={l.notes}
+                      onChange={(e) => setCart((cur) => cur.map((x, xi) => xi === i ? { ...x, notes: e.target.value } : x))}
+                      className="mt-0.5 w-full rounded-lg border border-neutral-200 px-2 py-0.5 text-xs outline-none focus:border-[#E8552A]"
+                    />
+                  </div>
+                  <div className="flex flex-col items-center gap-1 shrink-0">
+                    <button onClick={() => changeQty(i, 1)} className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-200 text-sm font-bold hover:bg-neutral-300">+</button>
+                    <span className="text-sm font-bold">{l.qty}</span>
+                    <button onClick={() => changeQty(i, -1)} className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-200 text-sm font-bold hover:bg-neutral-300">−</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {cart.length > 0 && (
+            <div className="mt-3 border-t pt-3">
+              <div className="mb-2 flex justify-between text-sm font-semibold">
+                <span>Total estimado</span>
+                <span>{fmt(total)}</span>
+              </div>
+              <button
+                onClick={sendOrder}
+                disabled={sending || sent}
+                className="w-full rounded-xl bg-[#E8552A] py-2.5 text-sm font-bold text-white disabled:opacity-60"
+              >
+                {sent ? "✓ Enviado a cocina" : sending ? "Enviando…" : "🍳 Enviar a cocina"}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
