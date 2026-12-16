@@ -355,10 +355,14 @@ export default function OrderStatusView({
                 </div>
               ))}
             </div>
-            {stampInfo.stamps >= stampInfo.stampsRequired && (
+            {stampInfo.stamps >= stampInfo.stampsRequired ? (
               <div className="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                 <p className="font-bold">🎉 ¡Ya tienes tu premio!</p>
-                <p className="mt-1 text-xs leading-relaxed">Se aplicará automáticamente en tu próxima compra en línea, o muéstra esta pantalla en el restaurante para canjearlo de inmediato.</p>
+                <p className="mt-1 text-xs leading-relaxed">Se aplicará automáticamente en tu próxima compra en línea al usar el mismo número de teléfono, o muéstra esta pantalla en el restaurante para canjearlo de inmediato.</p>
+              </div>
+            ) : (
+              <div className="mt-3 rounded-2xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                <p className="text-xs leading-relaxed">📱 En tu próxima compra ingresa el <span className="font-bold">mismo número de teléfono</span> y tu sello se acumulará automáticamente.</p>
               </div>
             )}
             <button
