@@ -305,7 +305,7 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
             </p>
             {etaPicker.type === "pickup" && (
               <div className="mb-3 rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-700">
-                📌 El pedido quedará <strong>confirmado</strong> pero <strong>no irá a cocina</strong> todavía. Envíalo a cocina desde "Entregas y recogidas" cuando falten ~30 min.
+                📌 El pedido quedará <strong>confirmado</strong> pero <strong>no irá a cocina</strong> todavía. Envíalo a cocina desde "Entregas y recogidas" cuando se aproxime la llegada del cliente.
               </div>
             )}
             {etaPicker.type === "delivery" ? (
