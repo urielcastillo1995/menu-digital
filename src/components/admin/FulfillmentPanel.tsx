@@ -50,9 +50,9 @@ export default function FulfillmentPanel({
   function minsUntilPickup(pickupTime: string | undefined): number | null {
     if (!pickupTime) return null;
     const [h, m] = pickupTime.split(":").map(Number);
+    if (isNaN(h) || isNaN(m)) return null;
     const target = new Date(now);
     target.setHours(h, m, 0, 0);
-    if (target.getTime() < now.getTime()) target.setDate(target.getDate() + 1);
     return Math.round((target.getTime() - now.getTime()) / 60000);
   }
 
@@ -194,7 +194,7 @@ export default function FulfillmentPanel({
           // Caja gestiona la última milla: ready → dispatched → delivered.
           // Para pickup en "received", Caja también puede enviar a cocina manualmente.
           const pickupMins = o.type === "pickup" && o.status === "received" ? minsUntilPickup(o.etaNote) : null;
-          const kitchenUrgent = pickupMins !== null && pickupMins <= 30;
+          const kitchenUrgent = pickupMins !== null && pickupMins >= 0 && pickupMins <= 30;
           const nextAction: { label: string; status: OrderStatus; color: string } | null =
             o.status === "received" && o.type === "pickup" ? {
               label: kitchenUrgent ? "🔴 Enviar a cocina YA" : "🍳 Enviar a cocina",
@@ -243,12 +243,14 @@ export default function FulfillmentPanel({
                   </p>
                 )}
                 {o.type === "pickup" && o.status === "received" && pickupMins !== null && (
-                  <div className={`mt-1 rounded-xl px-3 py-2 text-xs font-semibold ${kitchenUrgent ? "bg-red-50 text-red-700" : pickupMins <= 60 ? "bg-amber-50 text-amber-700" : "bg-blue-50 text-blue-700"}`}>
-                    {kitchenUrgent
+                  <div className={`mt-1 rounded-xl px-3 py-2 text-xs font-semibold ${pickupMins < 0 ? "bg-red-50 text-red-700" : kitchenUrgent ? "bg-red-50 text-red-700" : pickupMins <= 60 ? "bg-amber-50 text-amber-700" : "bg-blue-50 text-blue-700"}`}>
+                    {pickupMins < 0
+                      ? `⚠️ Recogida tardía — el cliente debió llegar hace ${Math.abs(pickupMins)} min.`
+                      : kitchenUrgent
                       ? `🔴 ¡Faltan ${pickupMins} min para recoger! Envía a cocina ahora.`
                       : pickupMins <= 60
                       ? `⚡ Faltan ${pickupMins} min para recoger. Envía a cocina pronto.`
-                      : `🕒 Faltan ${pickupMins} min para recoger. Envía a cocina cuando falten ~30 min.`}
+                      : `🕒 Faltan ${pickupMins} min para recoger. Envía a cocina cuando se aproxime la llegada del cliente.`}
                   </div>
                 )}
                 <p className="text-neutral-500">{PAY_LABEL[o.paymentMethod]} · {o.paymentStatus === "paid" ? "pagado" : "por cobrar"}</p>
