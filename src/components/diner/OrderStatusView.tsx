@@ -356,7 +356,10 @@ export default function OrderStatusView({
               ))}
             </div>
             {stampInfo.stamps >= stampInfo.stampsRequired && (
-              <p className="mt-3 text-sm font-bold text-emerald-600">🎉 ¡Ya tienes tu premio! Muestra este mensaje en el restaurante.</p>
+              <div className="mt-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                <p className="font-bold">🎉 ¡Ya tienes tu premio!</p>
+                <p className="mt-1 text-xs leading-relaxed">Se aplicará automáticamente en tu próxima compra en línea, o muéstra esta pantalla en el restaurante para canjearlo de inmediato.</p>
+              </div>
             )}
             <button
               onClick={() => setShowStampModal(false)}
