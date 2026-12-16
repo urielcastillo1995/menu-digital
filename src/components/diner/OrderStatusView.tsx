@@ -251,8 +251,8 @@ export default function OrderStatusView({
           );
         })()}
 
-        {/* WhatsApp: send the order details (and payment proof for transfers) */}
-        {(() => {
+        {/* WhatsApp: send the order details — hide once dispatched or delivered */}
+        {!["dispatched", "delivered"].includes(order.status) && (() => {
           const isTransferPending = order.paymentMethod === "transfer" && order.paymentStatus !== "paid";
           const summary = [
             `🧾 Pedido #${orderCode(order.id)}`,
