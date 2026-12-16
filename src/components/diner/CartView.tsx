@@ -813,6 +813,33 @@ export default function CartView(props: Props) {
         )}
       </div>
 
+      {/* Loyalty reward banner — shown as soon as phone resolves a reward */}
+      {hasLoyaltyReward && !addToOrderId && (
+        <div className="mx-3 my-2 rounded-2xl border border-amber-300 bg-amber-50 p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-amber-800">🎁 Premio disponible</p>
+              <p className="text-xs text-amber-700 mt-0.5">{loyaltyStatus!.rewardDescription}</p>
+              {loyaltyStatus!.rewardType !== "product" && (
+                <p className="text-xs text-amber-600 mt-0.5">
+                  {loyaltyStatus!.rewardType === "fixed"
+                    ? `Descuento de ${money(loyaltyStatus!.rewardValue)}`
+                    : `${loyaltyStatus!.rewardValue}% de descuento`}
+                  {" "}{loyaltyStatus!.rewardAppliesTo === "product" ? "en un producto" : "en tu carrito"}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLoyaltyApplied(!loyaltyApplied)}
+              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${loyaltyApplied ? "bg-amber-600 text-white" : "border border-amber-400 text-amber-700"}`}
+            >
+              {loyaltyApplied ? "✓ Aplicado" : "Aplicar"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Tip */}
       <div className="px-3">
         <p className="mb-1 text-xs font-semibold text-neutral-500">{T.tip}</p>
@@ -861,33 +888,6 @@ export default function CartView(props: Props) {
         )}
       </div>
       </>}
-
-      {/* Loyalty reward banner */}
-      {hasLoyaltyReward && !addToOrderId && (
-        <div className="mx-3 my-2 rounded-2xl border border-amber-300 bg-amber-50 p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-amber-800">🎁 Premio disponible</p>
-              <p className="text-xs text-amber-700 mt-0.5">{loyaltyStatus!.rewardDescription}</p>
-              {loyaltyStatus!.rewardType !== "product" && (
-                <p className="text-xs text-amber-600 mt-0.5">
-                  {loyaltyStatus!.rewardType === "fixed"
-                    ? `Descuento de ${money(loyaltyStatus!.rewardValue)}`
-                    : `${loyaltyStatus!.rewardValue}% de descuento`}
-                  {" "}{loyaltyStatus!.rewardAppliesTo === "product" ? "en un producto" : "en tu carrito"}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setLoyaltyApplied(!loyaltyApplied)}
-              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${loyaltyApplied ? "bg-amber-600 text-white" : "border border-amber-400 text-amber-700"}`}
-            >
-              {loyaltyApplied ? "✓ Aplicado" : "Aplicar"}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Totals */}
       <div className="mx-3 space-y-1 rounded-2xl bg-white p-4 text-sm shadow-sm">
