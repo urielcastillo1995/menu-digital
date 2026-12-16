@@ -126,7 +126,7 @@ export default function CartView(props: Props) {
   } | null>(null);
   const [loyaltyApplied, setLoyaltyApplied] = useState(false);
   useEffect(() => {
-    if ((type !== "delivery" && type !== "pickup") || phone.trim().length < 7) {
+    if ((type !== "delivery" && type !== "pickup") || phone.trim().length < 4) {
       setLoyaltyStatus(null); setLoyaltyApplied(false); return;
     }
     const t = setTimeout(async () => {
