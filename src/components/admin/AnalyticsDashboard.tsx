@@ -125,26 +125,53 @@ export default function AnalyticsDashboard({
         <Stat icon="🤖" label="Consultas IA" value={String(data.chatCount)} />
       </div>
 
-      {/* Daily bars */}
+      {/* Daily bars + day picker */}
       <div className="rounded-2xl bg-white p-5 shadow-sm">
         <h2 className="mb-3 font-semibold">Ventas por día</h2>
         {data.count === 0 ? (
           <p className="py-6 text-center text-sm text-neutral-400">Sin pedidos en {MONTHS[month]} {year}.</p>
         ) : (
-          <div className="flex h-28 items-end gap-[2px]">
-            {data.days.map((dd, i) => {
-              const dn = i + 1;
-              const on = dn === day;
-              return (
-                <button key={dn} type="button" onClick={() => setSelDay(dn)} className="flex flex-1 flex-col items-center gap-1" title={`${dn}: ${money(dd.total)}`}>
-                  <div className="flex w-full flex-1 items-end">
-                    <div className="w-full rounded-t transition-all" style={{ height: `${Math.max(2, (dd.total / maxDay) * 100)}%`, background: on ? "#E8552A" : "rgba(232,85,42,0.35)" }} />
-                  </div>
-                  <span className={`text-[8px] ${on ? "font-bold text-[#E8552A]" : "text-neutral-400"}`}>{dn}</span>
-                </button>
-              );
-            })}
-          </div>
+          <>
+            {/* Bar chart — click a bar to select that day */}
+            <div className="flex h-20 items-end gap-[3px]">
+              {data.days.map((dd, i) => {
+                const dn = i + 1;
+                const on = dn === day;
+                return (
+                  <button key={dn} type="button" onClick={() => setSelDay(dn)} className="flex flex-1 flex-col items-end" title={`${dn}: ${money(dd.total)}`}>
+                    <div className="w-full rounded-t transition-all" style={{ height: `${Math.max(3, (dd.total / maxDay) * 100)}%`, background: on ? "#E8552A" : "rgba(232,85,42,0.3)" }} />
+                  </button>
+                );
+              })}
+            </div>
+            {/* Scrollable day chip selector */}
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+              {data.days.map((dd, i) => {
+                const dn = i + 1;
+                const on = dn === day;
+                const wd = WD[new Date(year, month, dn).getDay()];
+                const hasOrders = dd.count > 0;
+                return (
+                  <button
+                    key={dn}
+                    type="button"
+                    onClick={() => setSelDay(dn)}
+                    className={`flex shrink-0 flex-col items-center rounded-xl px-3 py-2 text-center transition-colors ${
+                      on
+                        ? "bg-[#E8552A] text-white"
+                        : hasOrders
+                        ? "bg-orange-50 text-neutral-700 hover:bg-orange-100"
+                        : "bg-neutral-50 text-neutral-400 hover:bg-neutral-100"
+                    }`}
+                  >
+                    <span className={`text-[10px] font-medium uppercase ${on ? "text-orange-100" : "text-neutral-400"}`}>{wd}</span>
+                    <span className="text-sm font-bold leading-none mt-0.5">{String(dn).padStart(2, "0")}</span>
+                    {hasOrders && <span className={`mt-1 h-1 w-1 rounded-full ${on ? "bg-orange-200" : "bg-[#E8552A]"}`} />}
+                  </button>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 
