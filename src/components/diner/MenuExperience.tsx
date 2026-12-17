@@ -75,11 +75,12 @@ export default function MenuExperience({ restaurant, categories, products, table
 
   // Apply brand color + a11y classes + theme
   useEffect(() => {
-    const { primaryColor, bgColor, cardBg, cardRadius, cardShadow, fontFamily } = restaurant.brand;
+    const { primaryColor, bgColor, cardBg, cardRadius, cardShadow, fontFamily, categoryBarBg } = restaurant.brand;
     const root = document.documentElement;
     root.style.setProperty("--brand", primaryColor);
     root.style.setProperty("--menu-bg", bgColor ?? "#faf8f5");
     root.style.setProperty("--card-bg", cardBg ?? "#ffffff");
+    root.style.setProperty("--cat-bar-bg", categoryBarBg ?? "#111111");
     const radiusMap = { sm: "8px", md: "16px", lg: "24px", xl: "9999px" };
     root.style.setProperty("--card-radius", radiusMap[cardRadius ?? "md"]);
     const shadowMap = {
@@ -218,54 +219,52 @@ export default function MenuExperience({ restaurant, categories, products, table
       )}
 
       {/* Settings bar */}
-      <div className="sticky top-0 z-20 border-b bg-white/95 backdrop-blur">
-        <div className="flex items-center gap-2 px-3 py-2">
+      <div className="sticky top-0 z-20">
+        {/* Row 1: utility controls */}
+        <div className="flex items-center gap-2 border-b bg-white/95 px-3 py-1.5 backdrop-blur">
           {table && (
-            <span className="rounded-full bg-brand/10 px-2 py-1 text-xs font-semibold text-brand">
+            <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">
               🍽️ {T.tableNumber} {table}
             </span>
           )}
           <div className="ml-auto flex items-center gap-1">
-            {/* language */}
             <select
               value={settings.locale}
               onChange={(e) => update({ locale: e.target.value as typeof settings.locale })}
-              className="rounded-lg border border-neutral-200 px-1.5 py-1 text-xs"
+              className="rounded-lg border border-neutral-200 px-1.5 py-0.5 text-xs"
               aria-label={T.language}
             >
               {availableLocales.map((l) => (
                 <option key={l} value={l}>{LOCALE_FLAGS[l]} {LOCALE_LABELS[l]}</option>
               ))}
             </select>
-            {/* currency */}
             {caps.currencyConverter && (
               <select
                 value={settings.currency}
                 onChange={(e) => update({ currency: e.target.value as CurrencyCode })}
-                className="rounded-lg border border-neutral-200 px-1.5 py-1 text-xs"
+                className="rounded-lg border border-neutral-200 px-1.5 py-0.5 text-xs"
                 aria-label={T.currency}
               >
                 {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
               </select>
             )}
-            {/* a11y */}
             <button
               type="button"
               onClick={() => update({ largeText: !settings.largeText })}
-              className={`rounded-lg border px-1.5 py-1 text-xs ${settings.largeText ? "border-brand text-brand" : "border-neutral-200"}`}
+              className={`rounded-lg border px-1.5 py-0.5 text-xs ${settings.largeText ? "border-brand text-brand" : "border-neutral-200"}`}
               title={T.accessibleMode}
             >A+</button>
             <button
               type="button"
               onClick={() => update({ highContrast: !settings.highContrast })}
-              className={`rounded-lg border px-1.5 py-1 text-xs ${settings.highContrast ? "border-brand text-brand" : "border-neutral-200"}`}
+              className={`rounded-lg border px-1.5 py-0.5 text-xs ${settings.highContrast ? "border-brand text-brand" : "border-neutral-200"}`}
               title={T.accessibleMode}
             >◐</button>
           </div>
         </div>
 
-        {/* search */}
-        <div className="px-3 pb-2">
+        {/* Row 2: search only */}
+        <div className="border-b bg-white/95 px-3 py-2 backdrop-blur">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -274,33 +273,39 @@ export default function MenuExperience({ restaurant, categories, products, table
           />
         </div>
 
-        {/* category chips */}
-        <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-2">
+        {/* Row 3: category chips — dark bar */}
+        <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 py-2.5" style={{ background: "var(--cat-bar-bg, #111)" }}>
           <button
             type="button"
             onClick={() => { setActiveCat(null); setShowFavs(false); }}
-            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${!activeCat && !showFavs ? "bg-brand text-brand-fg" : "bg-neutral-100 text-neutral-600"}`}
-            style={!activeCat && !showFavs ? { color: "var(--brand-fg)" } : undefined}
+            className="whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-colors"
+            style={!activeCat && !showFavs
+              ? { background: "var(--brand)", color: "var(--brand-fg)" }
+              : { background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}
           >
-            {T.allFilters}
+            {T.allFilters.toUpperCase()}
           </button>
           <button
             type="button"
             onClick={() => { setShowFavs((v) => !v); setActiveCat(null); }}
-            className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${showFavs ? "bg-brand text-brand-fg" : "bg-neutral-100 text-neutral-600"}`}
-            style={showFavs ? { color: "var(--brand-fg)" } : undefined}
+            className="whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-colors"
+            style={showFavs
+              ? { background: "var(--brand)", color: "var(--brand-fg)" }
+              : { background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}
           >
-            ♥ {T.favorites} {settings.favorites.length > 0 && `(${settings.favorites.length})`}
+            ♥ {T.favorites.toUpperCase()}{settings.favorites.length > 0 ? ` (${settings.favorites.length})` : ""}
           </button>
           {categories.filter((c) => visibleCatIds.has(c.id)).map((c) => (
             <button
               key={c.id}
               type="button"
               onClick={() => { setActiveCat(c.id === activeCat ? null : c.id); setShowFavs(false); }}
-              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${activeCat === c.id ? "bg-brand text-brand-fg" : "bg-neutral-100 text-neutral-600"}`}
-              style={activeCat === c.id ? { color: "var(--brand-fg)" } : undefined}
+              className="whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-colors"
+              style={activeCat === c.id
+                ? { background: "var(--brand)", color: "var(--brand-fg)" }
+                : { background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}
             >
-              {t(c.name, settings.locale)}
+              {t(c.name, settings.locale).toUpperCase()}
             </button>
           ))}
         </div>
