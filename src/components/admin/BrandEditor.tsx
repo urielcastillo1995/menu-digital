@@ -18,9 +18,10 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-interface SuggestionItem { id: string; name: string; suggest: boolean }
+interface SuggestionItem { id: string; name: string; categoryId: string; suggest: boolean }
+interface SuggestionCategory { id: string; name: string }
 
-export default function BrandEditor({ restaurant, suggestionProducts = [] }: { restaurant: Restaurant; suggestionProducts?: SuggestionItem[] }) {
+export default function BrandEditor({ restaurant, suggestionProducts = [], suggestionCategories = [] }: { restaurant: Restaurant; suggestionProducts?: SuggestionItem[]; suggestionCategories?: SuggestionCategory[] }) {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("negocio");
   const [hours, setHours] = useState<WeeklyHours>(restaurant.brand.hoursWeekly ?? DEFAULT_HOURS);
@@ -449,7 +450,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [] }: { r
                 ))}
               </div>
             </div>
-            <CheckoutSuggestionsPicker products={suggestionProducts} />
+            <CheckoutSuggestionsPicker products={suggestionProducts} categories={suggestionCategories} />
           </div>
         )}
 
