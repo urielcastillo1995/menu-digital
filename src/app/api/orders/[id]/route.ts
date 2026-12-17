@@ -38,7 +38,8 @@ export async function PATCH(
     const p = products.find((x) => x.id === line.productId);
     if (!p || !p.available) continue;
     const opt = line.upsellId ? (p.upsells ?? []).find((o) => o.id === line.upsellId) : undefined;
-    const unitPrice = p.price + (opt?.price ?? 0);
+    const modifierExtra = (line.modifiers ?? []).reduce((s, m) => s + (m.price ?? 0), 0);
+    const unitPrice = p.price + (opt?.price ?? 0) + modifierExtra;
     newItems.push({
       productId: p.id,
       name: line.name ?? (opt ? `${p.name.es} · ${opt.name.es}` : p.name.es),

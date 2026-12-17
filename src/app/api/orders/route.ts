@@ -75,7 +75,8 @@ export async function POST(req: NextRequest) {
     if (!p || !p.available) continue;
     // Add the upsell/combo surcharge if the diner chose one.
     const opt = line.upsellId ? (p.upsells ?? []).find((o) => o.id === line.upsellId) : undefined;
-    const unitPrice = p.price + (opt?.price ?? 0);
+    const modifierExtra = (line.modifiers ?? []).reduce((s, m) => s + (m.price ?? 0), 0);
+    const unitPrice = p.price + (opt?.price ?? 0) + modifierExtra;
     items.push({
       productId: p.id,
       name: line.name ?? (opt ? `${p.name.es} · ${opt.name.es}` : p.name.es),
