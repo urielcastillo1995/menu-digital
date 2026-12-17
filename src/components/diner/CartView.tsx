@@ -409,8 +409,8 @@ export default function CartView(props: Props) {
       new Set(cart.lines.map((l) => l.forName).filter((x): x is string => Boolean(x)))
     );
     const setLineFor = (l: CartLine, forName?: string) => {
-      cart.remove({ productId: l.productId, upsellId: l.upsellId, notes: l.notes, forName: l.forName });
-      cart.add({ productId: l.productId, upsellId: l.upsellId, name: l.name, unitPrice: l.unitPrice, imageUrl: l.imageUrl, notes: l.notes, forName, qty: l.qty });
+      cart.remove({ productId: l.productId, upsellId: l.upsellId, notes: l.notes, forName: l.forName, modifierKey: l.modifierKey });
+      cart.add({ productId: l.productId, upsellId: l.upsellId, name: l.name, unitPrice: l.unitPrice, imageUrl: l.imageUrl, notes: l.notes, forName, modifiers: l.modifiers, modifierKey: l.modifierKey, qty: l.qty });
     };
     return (
       <div className="mx-auto min-h-screen max-w-md bg-[#faf8f5] pb-32">
@@ -445,7 +445,7 @@ export default function CartView(props: Props) {
           <>
             <div className="space-y-2 p-3">
               {cart.lines.map((l) => {
-                const id = { productId: l.productId, upsellId: l.upsellId, notes: l.notes, forName: l.forName };
+                const id = { productId: l.productId, upsellId: l.upsellId, notes: l.notes, forName: l.forName, modifierKey: l.modifierKey };
                 return (
                 <div key={l.productId + (l.upsellId ?? "") + (l.notes ?? "") + (l.forName ?? "")} className="flex gap-3 rounded-2xl bg-white p-3 shadow-sm">
                   {l.imageUrl && (
@@ -493,7 +493,7 @@ export default function CartView(props: Props) {
                       placeholder={T.notesPlaceholder}
                       onCommit={(notes) => {
                         cart.remove(id);
-                        cart.add({ productId: l.productId, upsellId: l.upsellId, name: l.name, unitPrice: l.unitPrice, imageUrl: l.imageUrl, notes, forName: l.forName, qty: l.qty });
+                        cart.add({ productId: l.productId, upsellId: l.upsellId, name: l.name, unitPrice: l.unitPrice, imageUrl: l.imageUrl, notes, forName: l.forName, modifiers: l.modifiers, modifierKey: l.modifierKey, qty: l.qty });
                       }}
                     />
                     <div className="mt-2 flex items-center gap-3">
@@ -686,18 +686,18 @@ export default function CartView(props: Props) {
               <NoteField
                 value={l.notes ?? ""}
                 onCommit={(notes) => {
-                  cart.remove({ productId: l.productId, upsellId: l.upsellId, notes: l.notes });
-                  cart.add({ productId: l.productId, upsellId: l.upsellId, name: l.name, unitPrice: l.unitPrice, imageUrl: l.imageUrl, notes, qty: l.qty });
+                  cart.remove({ productId: l.productId, upsellId: l.upsellId, notes: l.notes, forName: l.forName, modifierKey: l.modifierKey });
+                  cart.add({ productId: l.productId, upsellId: l.upsellId, name: l.name, unitPrice: l.unitPrice, imageUrl: l.imageUrl, notes, modifiers: l.modifiers, modifierKey: l.modifierKey, forName: l.forName, qty: l.qty });
                 }}
                 placeholder={T.notesPlaceholder}
               />
               <div className="mt-2 flex items-center gap-3">
                 <div className="flex items-center gap-2 rounded-full border border-neutral-200">
-                  <button type="button" onClick={() => cart.setQty({ productId: l.productId, upsellId: l.upsellId, notes: l.notes }, l.qty - 1)} className="px-2 text-lg">−</button>
+                  <button type="button" onClick={() => cart.setQty({ productId: l.productId, upsellId: l.upsellId, notes: l.notes, forName: l.forName, modifierKey: l.modifierKey }, l.qty - 1)} className="px-2 text-lg">−</button>
                   <span className="text-sm">{l.qty}</span>
-                  <button type="button" onClick={() => cart.setQty({ productId: l.productId, upsellId: l.upsellId, notes: l.notes }, l.qty + 1)} className="px-2 text-lg">+</button>
+                  <button type="button" onClick={() => cart.setQty({ productId: l.productId, upsellId: l.upsellId, notes: l.notes, forName: l.forName, modifierKey: l.modifierKey }, l.qty + 1)} className="px-2 text-lg">+</button>
                 </div>
-                <button type="button" onClick={() => cart.remove({ productId: l.productId, upsellId: l.upsellId, notes: l.notes })} className="text-xs text-neutral-400">{T.remove}</button>
+                <button type="button" onClick={() => cart.remove({ productId: l.productId, upsellId: l.upsellId, notes: l.notes, forName: l.forName, modifierKey: l.modifierKey })} className="text-xs text-neutral-400">{T.remove}</button>
               </div>
             </div>
           </div>
