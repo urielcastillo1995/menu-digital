@@ -188,6 +188,96 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
         </div>
       </div>
 
+      {/* Estilo del menú */}
+      <div className="rounded-2xl bg-white p-5 shadow-sm">
+        <h2 className="mb-1 text-sm font-bold text-neutral-700">🎨 Estilo del menú</h2>
+        <p className="mb-4 text-xs text-neutral-400">Personaliza la apariencia del menú que ve el cliente.</p>
+
+        {/* Tipografía */}
+        <p className="mb-2 text-xs font-semibold text-neutral-600">Tipografía</p>
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {([
+            { key: "inter",     label: "Moderna",    sample: "Inter" },
+            { key: "playfair",  label: "Elegante",   sample: "Playfair" },
+            { key: "oswald",    label: "Impactante", sample: "Oswald" },
+            { key: "lato",      label: "Casual",     sample: "Lato" },
+            { key: "cormorant", label: "Clásica",    sample: "Cormorant" },
+          ] as { key: FontKey; label: string; sample: string }[]).map(({ key, label, sample }) => (
+            <button key={key} type="button" onClick={() => setT({ fontFamily: key })}
+              className={`rounded-xl border px-3 py-2 text-left transition-colors ${theme.fontFamily === key ? "border-[#E8552A] bg-[#E8552A]/5" : "border-neutral-200 hover:border-neutral-400"}`}>
+              <span className="block text-xs text-neutral-500">{label}</span>
+              <span className="block text-sm font-semibold text-neutral-800">{sample}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Colores */}
+        <p className="mb-2 text-xs font-semibold text-neutral-600">Colores</p>
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-xs text-neutral-500">
+            Fondo de página
+            <div className="mt-1 flex items-center gap-2">
+              <input type="color" value={theme.bgColor} onChange={(e) => setT({ bgColor: e.target.value })} className="h-9 w-12 rounded border" />
+              <input value={theme.bgColor} onChange={(e) => setT({ bgColor: e.target.value })} className="w-28 rounded-xl border border-neutral-200 px-2 py-2 text-sm" />
+            </div>
+          </label>
+          <label className="text-xs text-neutral-500">
+            Fondo de tarjetas
+            <div className="mt-1 flex items-center gap-2">
+              <input type="color" value={theme.cardBg} onChange={(e) => setT({ cardBg: e.target.value })} className="h-9 w-12 rounded border" />
+              <input value={theme.cardBg} onChange={(e) => setT({ cardBg: e.target.value })} className="w-28 rounded-xl border border-neutral-200 px-2 py-2 text-sm" />
+            </div>
+          </label>
+        </div>
+
+        {/* Bordes de tarjetas */}
+        <p className="mb-2 text-xs font-semibold text-neutral-600">Bordes de tarjetas</p>
+        <div className="mb-4 flex gap-2">
+          {([
+            { key: "sm", label: "Cuadrado" },
+            { key: "md", label: "Suave" },
+            { key: "lg", label: "Redondeado" },
+            { key: "xl", label: "Pill" },
+          ] as { key: CardRadius; label: string }[]).map(({ key, label }) => (
+            <button key={key} type="button" onClick={() => setT({ cardRadius: key })}
+              className={`flex-1 rounded-xl border py-2 text-xs font-medium transition-colors ${theme.cardRadius === key ? "border-[#E8552A] bg-[#E8552A]/5 text-neutral-900" : "border-neutral-200 text-neutral-500 hover:border-neutral-400"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Sombra */}
+        <p className="mb-2 text-xs font-semibold text-neutral-600">Sombra</p>
+        <div className="mb-4 flex gap-2">
+          {([
+            { key: "none", label: "Sin sombra" },
+            { key: "sm",   label: "Suave" },
+            { key: "md",   label: "Marcada" },
+          ] as { key: CardShadow; label: string }[]).map(({ key, label }) => (
+            <button key={key} type="button" onClick={() => setT({ cardShadow: key })}
+              className={`flex-1 rounded-xl border py-2 text-xs font-medium transition-colors ${theme.cardShadow === key ? "border-[#E8552A] bg-[#E8552A]/5 text-neutral-900" : "border-neutral-200 text-neutral-500 hover:border-neutral-400"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Layout de productos */}
+        <p className="mb-2 text-xs font-semibold text-neutral-600">Layout de productos</p>
+        <div className="grid grid-cols-3 gap-2">
+          {([
+            { key: "grid",    label: "Cuadrícula", desc: "Imagen grande arriba" },
+            { key: "list",    label: "Lista",      desc: "Imagen pequeña al lado" },
+            { key: "minimal", label: "Mínimal",    desc: "Solo texto y precio" },
+          ] as { key: MenuLayout; label: string; desc: string }[]).map(({ key, label, desc }) => (
+            <button key={key} type="button" onClick={() => setT({ productLayout: key })}
+              className={`rounded-xl border px-2 py-2.5 text-left transition-colors ${theme.productLayout === key ? "border-[#E8552A] bg-[#E8552A]/5" : "border-neutral-200 hover:border-neutral-400"}`}>
+              <span className="block text-xs font-semibold text-neutral-800">{label}</span>
+              <span className="block text-[11px] text-neutral-400">{desc}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Promociones (carrusel en el menú del comensal) */}
       <div className="rounded-2xl bg-white p-5 shadow-sm">
         <h2 className="mb-1 text-sm font-bold text-neutral-700">📣 Promociones</h2>
@@ -358,96 +448,6 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
           <Text label="Banco" value={form.transferBank} onChange={(v) => set({ transferBank: v })} />
           <Text label="Titular de la cuenta" value={form.transferHolder} onChange={(v) => set({ transferHolder: v })} />
           <Text label="CLABE / número de cuenta" value={form.transferClabe} onChange={(v) => set({ transferClabe: v })} className="sm:col-span-2" />
-        </div>
-      </div>
-
-      {/* Estilo del menú */}
-      <div className="rounded-2xl bg-white p-5 shadow-sm">
-        <h2 className="mb-1 text-sm font-bold text-neutral-700">🎨 Estilo del menú</h2>
-        <p className="mb-4 text-xs text-neutral-400">Personaliza la apariencia del menú que ve el cliente.</p>
-
-        {/* Tipografía */}
-        <p className="mb-2 text-xs font-semibold text-neutral-600">Tipografía</p>
-        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {([
-            { key: "inter",     label: "Moderna",    sample: "Inter" },
-            { key: "playfair",  label: "Elegante",   sample: "Playfair" },
-            { key: "oswald",    label: "Impactante", sample: "Oswald" },
-            { key: "lato",      label: "Casual",     sample: "Lato" },
-            { key: "cormorant", label: "Clásica",    sample: "Cormorant" },
-          ] as { key: FontKey; label: string; sample: string }[]).map(({ key, label, sample }) => (
-            <button key={key} type="button" onClick={() => setT({ fontFamily: key })}
-              className={`rounded-xl border px-3 py-2 text-left transition-colors ${theme.fontFamily === key ? "border-[#E8552A] bg-[#E8552A]/5" : "border-neutral-200 hover:border-neutral-400"}`}>
-              <span className="block text-xs text-neutral-500">{label}</span>
-              <span className="block text-sm font-semibold text-neutral-800">{sample}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Colores */}
-        <p className="mb-2 text-xs font-semibold text-neutral-600">Colores</p>
-        <div className="mb-4 grid gap-3 sm:grid-cols-2">
-          <label className="text-xs text-neutral-500">
-            Fondo de página
-            <div className="mt-1 flex items-center gap-2">
-              <input type="color" value={theme.bgColor} onChange={(e) => setT({ bgColor: e.target.value })} className="h-9 w-12 rounded border" />
-              <input value={theme.bgColor} onChange={(e) => setT({ bgColor: e.target.value })} className="w-28 rounded-xl border border-neutral-200 px-2 py-2 text-sm" />
-            </div>
-          </label>
-          <label className="text-xs text-neutral-500">
-            Fondo de tarjetas
-            <div className="mt-1 flex items-center gap-2">
-              <input type="color" value={theme.cardBg} onChange={(e) => setT({ cardBg: e.target.value })} className="h-9 w-12 rounded border" />
-              <input value={theme.cardBg} onChange={(e) => setT({ cardBg: e.target.value })} className="w-28 rounded-xl border border-neutral-200 px-2 py-2 text-sm" />
-            </div>
-          </label>
-        </div>
-
-        {/* Bordes de tarjetas */}
-        <p className="mb-2 text-xs font-semibold text-neutral-600">Bordes de tarjetas</p>
-        <div className="mb-4 flex gap-2">
-          {([
-            { key: "sm", label: "Cuadrado" },
-            { key: "md", label: "Suave" },
-            { key: "lg", label: "Redondeado" },
-            { key: "xl", label: "Pill" },
-          ] as { key: CardRadius; label: string }[]).map(({ key, label }) => (
-            <button key={key} type="button" onClick={() => setT({ cardRadius: key })}
-              className={`flex-1 rounded-xl border py-2 text-xs font-medium transition-colors ${theme.cardRadius === key ? "border-[#E8552A] bg-[#E8552A]/5 text-neutral-900" : "border-neutral-200 text-neutral-500 hover:border-neutral-400"}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Sombra */}
-        <p className="mb-2 text-xs font-semibold text-neutral-600">Sombra</p>
-        <div className="mb-4 flex gap-2">
-          {([
-            { key: "none", label: "Sin sombra" },
-            { key: "sm",   label: "Suave" },
-            { key: "md",   label: "Marcada" },
-          ] as { key: CardShadow; label: string }[]).map(({ key, label }) => (
-            <button key={key} type="button" onClick={() => setT({ cardShadow: key })}
-              className={`flex-1 rounded-xl border py-2 text-xs font-medium transition-colors ${theme.cardShadow === key ? "border-[#E8552A] bg-[#E8552A]/5 text-neutral-900" : "border-neutral-200 text-neutral-500 hover:border-neutral-400"}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Layout de productos */}
-        <p className="mb-2 text-xs font-semibold text-neutral-600">Layout de productos</p>
-        <div className="grid grid-cols-3 gap-2">
-          {([
-            { key: "grid",    label: "Cuadrícula", desc: "Imagen grande arriba" },
-            { key: "list",    label: "Lista",      desc: "Imagen pequeña al lado" },
-            { key: "minimal", label: "Mínimal",    desc: "Solo texto y precio" },
-          ] as { key: MenuLayout; label: string; desc: string }[]).map(({ key, label, desc }) => (
-            <button key={key} type="button" onClick={() => setT({ productLayout: key })}
-              className={`rounded-xl border px-2 py-2.5 text-left transition-colors ${theme.productLayout === key ? "border-[#E8552A] bg-[#E8552A]/5" : "border-neutral-200 hover:border-neutral-400"}`}>
-              <span className="block text-xs font-semibold text-neutral-800">{label}</span>
-              <span className="block text-[11px] text-neutral-400">{desc}</span>
-            </button>
-          ))}
         </div>
       </div>
 
