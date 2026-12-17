@@ -182,7 +182,7 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
                 <ul className="mt-1 space-y-0.5 text-sm text-neutral-600">
                   {(o.pendingAdditions ?? []).map((it, i) => (
                     <li key={i} className="flex justify-between gap-2">
-                      <span>➕ {it.qty}× {it.name}{it.notes ? <em className="text-neutral-400"> · {it.notes}</em> : null}</span>
+                      <span>➕ {it.qty}× {it.name}{it.modifiers && it.modifiers.length > 0 ? <span className="ml-1 text-xs text-neutral-500">({it.modifiers.map((m: {optionName: string}) => m.optionName).join(", ")})</span> : null}{it.notes ? <em className="text-neutral-400"> · {it.notes}</em> : null}</span>
                       <span className="shrink-0">{money(it.unitPrice * it.qty)}</span>
                     </li>
                   ))}
@@ -243,7 +243,15 @@ export default function PendingOrders({ restaurantName }: { restaurantName?: str
               <ul className="mt-2 space-y-0.5 border-t pt-2 text-sm text-neutral-600">
                 {o.items.map((it, i) => (
                   <li key={i} className="flex justify-between gap-2">
-                    <span>{it.qty}× {it.name}{it.notes ? <em className="text-neutral-400"> · {it.notes}</em> : null}</span>
+                    <span className="min-w-0">
+                      {it.qty}× {it.name}
+                      {it.modifiers && it.modifiers.length > 0 && (
+                        <span className="ml-1 text-xs text-neutral-500">
+                          ({it.modifiers.map((m: {optionName: string}) => m.optionName).join(", ")})
+                        </span>
+                      )}
+                      {it.notes ? <em className="text-neutral-400"> · {it.notes}</em> : null}
+                    </span>
                     <span className="shrink-0">{money(it.unitPrice * it.qty)}</span>
                   </li>
                 ))}
