@@ -46,6 +46,21 @@ export interface UpsellOption {
   productIds: string[];
 }
 
+export interface ModifierOption {
+  id: string;
+  name: I18nText;
+  price?: number; // extra cost (0 = included)
+}
+
+export interface ModifierGroup {
+  id: string;
+  name: I18nText;
+  required: boolean;
+  min: number; // 0 = optional, 1+ = required min
+  max: number; // 1 = single-select (radio), >1 = multi-select (checkbox)
+  options: ModifierOption[];
+}
+
 /** Translatable text: a map of locale -> string. `es` is always the base. */
 export type I18nText = Partial<Record<Locale, string>> & { es: string };
 
@@ -153,6 +168,7 @@ export interface Product {
   visible?: boolean; // hide from the diner menu without deleting
   order: number;
   upsells?: UpsellOption[]; // combos / extras offered at add-to-cart
+  modifierGroups?: ModifierGroup[]; // grouped required/optional add-ons (like Rappi/Uber Eats)
   suggestAtCheckout?: boolean; // offer this product when the table asks for the bill
 }
 

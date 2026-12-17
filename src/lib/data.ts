@@ -111,6 +111,7 @@ function mapProduct(p: any): Product {
     allergens: p.allergens ?? [], dietTags: p.diet_tags ?? [], badges: p.badges ?? [],
     spiceLevel: p.spice_level ?? 0, available: p.available ?? true, visible: p.visible ?? true,
     order: p.sort_order ?? 0, upsells: p.upsells ?? [],
+    modifierGroups: p.modifier_groups ?? [],
     suggestAtCheckout: p.suggest_at_checkout ?? false,
   };
 }
@@ -1039,7 +1040,8 @@ function productToRow(p: Product) {
     image_url: p.imageUrl, video_url: p.videoUrl, allergens: p.allergens,
     diet_tags: p.dietTags, badges: p.badges, spice_level: p.spiceLevel,
     available: p.available, visible: p.visible ?? true, sort_order: p.order,
-    upsells: p.upsells ?? [], suggest_at_checkout: p.suggestAtCheckout ?? false,
+    upsells: p.upsells ?? [], modifier_groups: p.modifierGroups ?? [],
+    suggest_at_checkout: p.suggestAtCheckout ?? false,
   };
 }
 
@@ -1080,6 +1082,7 @@ export async function updateProduct(id: string, patch: Partial<Product>, restaur
       if (patch.available !== undefined) row.available = patch.available;
       if (patch.visible !== undefined) row.visible = patch.visible;
       if (patch.upsells !== undefined) row.upsells = patch.upsells;
+      if (patch.modifierGroups !== undefined) row.modifier_groups = patch.modifierGroups;
       if (patch.suggestAtCheckout !== undefined) row.suggest_at_checkout = patch.suggestAtCheckout;
       if (patch.order !== undefined) row.sort_order = patch.order;
       if (Object.keys(row).length) {

@@ -374,17 +374,20 @@ export default function MenuExperience({ restaurant, categories, products, table
                   onToggleFavorite={() => toggleFavorite(p.id)}
                   nameOf={nameOf}
                   cardLayout={layout}
-                  onAdd={(opt) =>
+                  onAdd={({ upsellId, upsellName, upsellPrice, modifiers, modifierKey, note, qty }) => {
+                    const baseName = t(p.name, settings.locale);
                     cart.add({
                       productId: p.id,
-                      upsellId: opt?.id,
-                      name: opt
-                        ? `${t(p.name, settings.locale)} · ${t(opt.name, settings.locale)}`
-                        : t(p.name, settings.locale),
-                      unitPrice: p.price + (opt?.price ?? 0),
+                      upsellId,
+                      name: upsellName ? `${baseName} · ${upsellName}` : baseName,
+                      unitPrice: p.price + (upsellPrice ?? 0) + modifiers.reduce((s, m) => s + m.price, 0),
                       imageUrl: p.imageUrl,
-                    })
-                  }
+                      notes: note || undefined,
+                      modifiers: modifiers.length ? modifiers : undefined,
+                      modifierKey: modifierKey || undefined,
+                      qty,
+                    });
+                  }}
                 />
               ))}
             </div>

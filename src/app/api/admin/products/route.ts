@@ -3,7 +3,7 @@ import { getSession } from "@/lib/admin-auth";
 import {
   toggleProductAvailable, createProduct, updateProduct, deleteProduct, resolveRestaurantId,
 } from "@/lib/data";
-import type { Product } from "@/lib/types";
+import type { ModifierGroup, Product } from "@/lib/types";
 
 async function guard() {
   const session = await getSession();
@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
     spiceLevel: (body.spiceLevel ?? 0) as Product["spiceLevel"],
     available: body.available ?? true,
     upsells: body.upsells ?? [],
+    modifierGroups: (body.modifierGroups ?? []) as ModifierGroup[],
     suggestAtCheckout: body.suggestAtCheckout ?? false,
   });
   return NextResponse.json({ product });

@@ -2,15 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+export interface SelectedModifier {
+  groupId: string;
+  groupName: string;
+  optionId: string;
+  optionName: string;
+  price: number;
+}
+
 export interface CartLine {
   productId: string;
   upsellId?: string; // chosen combo/extra option, if any
   name: string; // snapshot in current locale
-  unitPrice: number; // in restaurant base currency (includes upsell surcharge)
+  unitPrice: number; // in restaurant base currency (includes upsell surcharge + modifiers)
   qty: number;
   notes?: string;
   imageUrl?: string;
   forName?: string; // who the dish is for (ordering on behalf of someone)
+  modifiers?: SelectedModifier[]; // chosen modifier options
+  modifierKey?: string; // serialized modifier ids for sameLine comparison
 }
 
 export interface LineId {
@@ -18,6 +28,7 @@ export interface LineId {
   upsellId?: string;
   notes?: string;
   forName?: string;
+  modifierKey?: string;
 }
 
 function sameLine(l: CartLine, id: LineId): boolean {
@@ -25,7 +36,8 @@ function sameLine(l: CartLine, id: LineId): boolean {
     l.productId === id.productId &&
     (l.upsellId ?? "") === (id.upsellId ?? "") &&
     (l.notes ?? "") === (id.notes ?? "") &&
-    (l.forName ?? "") === (id.forName ?? "")
+    (l.forName ?? "") === (id.forName ?? "") &&
+    (l.modifierKey ?? "") === (id.modifierKey ?? "")
   );
 }
 

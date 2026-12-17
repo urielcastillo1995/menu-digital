@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type {
-  CurrencyCode, I18nText, Product, UpsellOption,
+  CurrencyCode, I18nText, ModifierGroup, ModifierOption, Product, UpsellOption,
 } from "@/lib/types";
 import { formatMoney } from "@/lib/currency";
 import type { ResolvedMenu } from "@/lib/tags";
@@ -34,7 +34,7 @@ export default function ProductEditor({
           categoryId: (initial as { categoryId: string }).categoryId,
           name: { es: "" }, description: { es: "" }, ingredients: { es: "" },
           price: 0, imageUrl: "", videoUrl: "", allergens: [], dietTags: [],
-          badges: [], spiceLevel: 0, available: true, upsells: [], suggestAtCheckout: false,
+          badges: [], spiceLevel: 0, available: true, upsells: [], modifierGroups: [], suggestAtCheckout: false,
         }
   );
   const [saving, setSaving] = useState(false);
@@ -81,6 +81,33 @@ export default function ProductEditor({
   }
   const suggestedPrice = (ids: string[]) =>
     ids.reduce((s, id) => s + (allProducts.find((p) => p.id === id)?.price ?? 0), 0);
+
+  // --- Modifier groups ---
+  const modifierGroups = draft.modifierGroups ?? [];
+  const setGroups = (next: ModifierGroup[]) => set({ modifierGroups: next });
+  function addGroup() {
+    setGroups([...modifierGroups, {
+      id: `mg_${Date.now().toString(36)}`,
+      name: { es: "" }, required: true, min: 1, max: 1,
+      options: [{ id: `mo_${Date.now().toString(36)}`, name: { es: "" }, price: 0 }],
+    }]);
+  }
+  function updateGroup(gi: number, patch: Partial<ModifierGroup>) {
+    setGroups(modifierGroups.map((g, i) => i === gi ? { ...g, ...patch } : g));
+  }
+  function removeGroup(gi: number) { setGroups(modifierGroups.filter((_, i) => i !== gi)); }
+  function addOption(gi: number) {
+    const g = modifierGroups[gi];
+    updateGroup(gi, { options: [...g.options, { id: `mo_${Date.now().toString(36)}`, name: { es: "" }, price: 0 }] });
+  }
+  function updateOption(gi: number, oi: number, patch: Partial<ModifierOption>) {
+    const g = modifierGroups[gi];
+    updateGroup(gi, { options: g.options.map((o, i) => i === oi ? { ...o, ...patch } : o) });
+  }
+  function removeOption(gi: number, oi: number) {
+    const g = modifierGroups[gi];
+    updateGroup(gi, { options: g.options.filter((_, i) => i !== oi) });
+  }
 
   async function translateAll() {
     setTranslating(true);
@@ -349,6 +376,74 @@ export default function ProductEditor({
               </div>
             );
           })}
+        </div>
+
+        {/* Complementos / modifier groups */}
+        <div className="mt-4">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold">🧩 Complementos</p>
+            <button type="button" onClick={addGroup}
+              className="rounded-lg bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-200">
+              + Agregar grupo
+            </button>
+          </div>
+          <div className="mt-2 space-y-4">
+            {modifierGroups.map((g, gi) => (
+              <div key={g.id} className="rounded-xl border border-neutral-200 p-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={g.name.es}
+                    onChange={(e) => updateGroup(gi, { name: { ...g.name, es: e.target.value } })}
+                    placeholder="Nombre del grupo (ej. Bebida, Tamaño)"
+                    className="flex-1 rounded-lg border border-neutral-200 px-3 py-1.5 text-sm"
+                  />
+                  <button type="button" onClick={() => removeGroup(gi)} className="text-neutral-400 hover:text-red-500">✕</button>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-neutral-600">
+                  <label className="flex items-center gap-1">
+                    <input type="checkbox" checked={g.required}
+                      onChange={(e) => updateGroup(gi, { required: e.target.checked })} />
+                    Obligatorio
+                  </label>
+                  <label className="flex items-center gap-1">
+                    Mín:
+                    <input type="number" min={0} max={g.max} value={g.min}
+                      onChange={(e) => updateGroup(gi, { min: parseInt(e.target.value) || 0 })}
+                      className="w-12 rounded border border-neutral-200 px-1 py-0.5 text-center" />
+                  </label>
+                  <label className="flex items-center gap-1">
+                    Máx:
+                    <input type="number" min={1} value={g.max}
+                      onChange={(e) => updateGroup(gi, { max: parseInt(e.target.value) || 1 })}
+                      className="w-12 rounded border border-neutral-200 px-1 py-0.5 text-center" />
+                  </label>
+                </div>
+                <div className="mt-2 space-y-1.5">
+                  {g.options.map((opt, oi) => (
+                    <div key={opt.id} className="flex items-center gap-2">
+                      <input
+                        value={opt.name.es}
+                        onChange={(e) => updateOption(gi, oi, { name: { ...opt.name, es: e.target.value } })}
+                        placeholder="Nombre de la opción"
+                        className="flex-1 rounded-lg border border-neutral-200 px-2.5 py-1 text-sm"
+                      />
+                      <input
+                        type="number" min={0} step={0.5} value={opt.price ?? 0}
+                        onChange={(e) => updateOption(gi, oi, { price: parseFloat(e.target.value) || 0 })}
+                        placeholder="+precio"
+                        className="w-20 rounded-lg border border-neutral-200 px-2 py-1 text-sm"
+                      />
+                      <button type="button" onClick={() => removeOption(gi, oi)} className="text-neutral-300 hover:text-red-500">✕</button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => addOption(gi)}
+                    className="mt-1 text-xs font-semibold text-[#E8552A] hover:underline">
+                    + opción
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="mt-4 flex gap-2">
