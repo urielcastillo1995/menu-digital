@@ -427,12 +427,17 @@ export default function ProductEditor({
                         placeholder="Nombre de la opción"
                         className="flex-1 rounded-lg border border-neutral-200 px-2.5 py-1 text-sm"
                       />
-                      <input
-                        type="number" min={0} step={0.5} value={opt.price ?? 0}
-                        onChange={(e) => updateOption(gi, oi, { price: parseFloat(e.target.value) || 0 })}
-                        placeholder="+precio"
-                        className="w-20 rounded-lg border border-neutral-200 px-2 py-1 text-sm"
-                      />
+                      <div className="flex flex-col items-center">
+                        <span className="text-[9px] font-semibold text-neutral-400 mb-0.5">Costo extra</span>
+                        <div className="flex items-center rounded-lg border border-neutral-200 overflow-hidden w-24">
+                          <span className="bg-neutral-50 px-1.5 text-xs text-neutral-400 border-r border-neutral-200 select-none">+$</span>
+                          <input
+                            type="number" min={0} step={0.5} value={opt.price ?? 0}
+                            onChange={(e) => updateOption(gi, oi, { price: parseFloat(e.target.value) || 0 })}
+                            className="w-full px-1.5 py-1 text-sm outline-none bg-white"
+                          />
+                        </div>
+                      </div>
                       <button type="button" onClick={() => removeOption(gi, oi)} className="text-neutral-300 hover:text-red-500">✕</button>
                     </div>
                   ))}
