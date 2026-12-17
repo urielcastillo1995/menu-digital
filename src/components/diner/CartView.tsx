@@ -674,6 +674,15 @@ export default function CartView(props: Props) {
                 <p className="text-sm font-semibold">{l.name}</p>
                 <p className="text-sm font-bold">{money(l.unitPrice * l.qty)}</p>
               </div>
+              {l.modifiers && l.modifiers.length > 0 && (
+                <div className="mt-0.5 flex flex-wrap gap-1">
+                  {l.modifiers.map((m) => (
+                    <span key={m.optionId} className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">
+                      {m.optionName}{m.price > 0 ? ` +${money(m.price)}` : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
               <NoteField
                 value={l.notes ?? ""}
                 onCommit={(notes) => {
