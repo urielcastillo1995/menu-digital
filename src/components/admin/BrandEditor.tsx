@@ -6,18 +6,21 @@ import type { CardRadius, CardShadow, CurrencyCode, DayHours, FontKey, MenuLayou
 import { CURRENCIES } from "@/lib/currency";
 import { WEEKDAYS, WEEKDAY_LABELS, DEFAULT_HOURS } from "@/lib/hours";
 import MediaUploader from "./MediaUploader";
+import CheckoutSuggestionsPicker from "./CheckoutSuggestionsPicker";
 
 const TABS = [
   { id: "negocio",    label: "🏪 Mi negocio" },
   { id: "apariencia", label: "🎨 Apariencia" },
   { id: "pedidos",    label: "🛒 Pedidos" },
   { id: "pagos",      label: "💳 Pagos" },
-  { id: "promos",     label: "📣 Promociones" },
+  { id: "marketing",  label: "📣 Marketing" },
   { id: "horario",    label: "🕐 Horario" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) {
+interface SuggestionItem { id: string; name: string; suggest: boolean }
+
+export default function BrandEditor({ restaurant, suggestionProducts = [] }: { restaurant: Restaurant; suggestionProducts?: SuggestionItem[] }) {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("negocio");
   const [hours, setHours] = useState<WeeklyHours>(restaurant.brand.hoursWeekly ?? DEFAULT_HOURS);
@@ -426,24 +429,27 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
           </div>
         )}
 
-        {/* ── 📣 Promociones ── */}
-        {tab === "promos" && (
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
-            <p className="mb-1 text-sm font-semibold text-neutral-700">Carrusel de promociones</p>
-            <p className="mb-4 text-xs text-neutral-400">
-              Hasta 3 imágenes que rotan en un carrusel en la parte superior del menú. Deja vacías las que no uses.
-            </p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[0, 1, 2].map((i) => (
-                <MediaUploader
-                  key={i}
-                  label={`Promo ${i + 1}`}
-                  accept="image/*"
-                  currentUrl={promos[i] || ""}
-                  onUploaded={(url) => setPromoAt(i, url)}
-                />
-              ))}
+        {/* ── 📣 Marketing ── */}
+        {tab === "marketing" && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-white p-5 shadow-sm">
+              <p className="mb-1 text-sm font-semibold text-neutral-700">Carrusel de promociones</p>
+              <p className="mb-4 text-xs text-neutral-400">
+                Hasta 3 imágenes que rotan en un carrusel en la parte superior del menú. Deja vacías las que no uses.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[0, 1, 2].map((i) => (
+                  <MediaUploader
+                    key={i}
+                    label={`Promo ${i + 1}`}
+                    accept="image/*"
+                    currentUrl={promos[i] || ""}
+                    onUploaded={(url) => setPromoAt(i, url)}
+                  />
+                ))}
+              </div>
             </div>
+            <CheckoutSuggestionsPicker products={suggestionProducts} />
           </div>
         )}
 
