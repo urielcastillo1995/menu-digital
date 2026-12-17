@@ -153,14 +153,7 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
           )}
         </div>
         <div className="grid gap-3 p-5 sm:grid-cols-2">
-          <Text label="Nombre" value={form.name} onChange={(v) => set({ name: v })} />
-          <label className="text-xs text-neutral-500">
-            Color principal
-            <div className="mt-1 flex items-center gap-2">
-              <input type="color" value={form.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} className="h-9 w-12 rounded border" />
-              <input value={form.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} className="w-28 rounded-xl border border-neutral-200 px-2 py-2 text-sm" />
-            </div>
-          </label>
+          <Text label="Nombre" value={form.name} onChange={(v) => set({ name: v })} className="sm:col-span-2" />
           <Text label="Descripción" value={form.description} onChange={(v) => set({ description: v })} className="sm:col-span-2" />
           <div className="sm:col-span-2 grid gap-3 sm:grid-cols-2">
             <MediaUploader label="Banner" accept="image/*" currentUrl={form.bannerUrl} onUploaded={(url) => set({ bannerUrl: url })} />
@@ -214,6 +207,13 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
         {/* Colores */}
         <p className="mb-2 text-xs font-semibold text-neutral-600">Colores</p>
         <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-xs text-neutral-500">
+            Color principal
+            <div className="mt-1 flex items-center gap-2">
+              <input type="color" value={form.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} className="h-9 w-12 rounded border" />
+              <input value={form.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} className="w-28 rounded-xl border border-neutral-200 px-2 py-2 text-sm" />
+            </div>
+          </label>
           <label className="text-xs text-neutral-500">
             Fondo de página
             <div className="mt-1 flex items-center gap-2">
