@@ -28,7 +28,7 @@ export async function PATCH(
   }
 
   const body = await req.json() as {
-    items: { productId: string; upsellId?: string; qty: number; notes?: string; name?: string }[];
+    items: { productId: string; upsellId?: string; qty: number; notes?: string; name?: string; modifiers?: { groupName: string; optionName: string; price: number }[] }[];
     tipPercent: number;
   };
 
@@ -45,6 +45,7 @@ export async function PATCH(
       qty: Math.max(1, line.qty),
       unitPrice,
       notes: line.notes,
+      modifiers: line.modifiers,
     });
   }
   if (!newItems.length) return NextResponse.json({ error: "empty" }, { status: 400 });

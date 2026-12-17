@@ -10,7 +10,7 @@ import type {
 interface Body {
   slug: string;
   type: OrderType;
-  items: { productId: string; upsellId?: string; qty: number; notes?: string; name?: string }[];
+  items: { productId: string; upsellId?: string; qty: number; notes?: string; name?: string; modifiers?: { groupName: string; optionName: string; price: number }[] }[];
   tipPercent: number;
   paymentMethod: PaymentMethod;
   tableLabel?: string;
@@ -82,6 +82,7 @@ export async function POST(req: NextRequest) {
       qty: Math.max(1, line.qty),
       unitPrice,
       notes: line.notes,
+      modifiers: line.modifiers,
     });
   }
   if (!items.length) return NextResponse.json({ error: "empty" }, { status: 400 });
