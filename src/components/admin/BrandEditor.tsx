@@ -380,13 +380,20 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
             <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Siempre activo</span>
           </div>
           <PayToggle label="🏦 Transferencia" on={form.payTransfer} onToggle={() => set({ payTransfer: !form.payTransfer })} />
+          {form.payTransfer && (
+            <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+              <p className="mb-2 text-[11px] text-neutral-400">
+                Se muestran al comensal cuando elige "Transferencia" al pedir la cuenta, para que copie y pegue en su banca.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Text label="Banco" value={form.transferBank} onChange={(v) => set({ transferBank: v })} />
+                <Text label="Titular de la cuenta" value={form.transferHolder} onChange={(v) => set({ transferHolder: v })} />
+                <Text label="CLABE / número de cuenta" value={form.transferClabe} onChange={(v) => set({ transferClabe: v })} className="sm:col-span-2" />
+              </div>
+            </div>
+          )}
           <PayToggle label="💳 Tarjeta en línea" on={form.payCard} onToggle={() => set({ payCard: !form.payCard })} />
         </div>
-        {form.payTransfer && (
-          <p className="mt-2 text-[11px] text-neutral-400">
-            Con transferencia activa, llena tus datos bancarios abajo para que el comensal los copie.
-          </p>
-        )}
 
         {/* Card processor config — shown when card is enabled */}
         {form.payCard && (
@@ -436,19 +443,6 @@ export default function BrandEditor({ restaurant }: { restaurant: Restaurant }) 
             )}
           </div>
         )}
-      </div>
-
-      {/* Datos para pago por transferencia */}
-      <div className="rounded-2xl bg-white p-5 shadow-sm">
-        <h2 className="mb-1 text-sm font-bold text-neutral-700">🏦 Datos para transferencia</h2>
-        <p className="mb-3 text-xs text-neutral-400">
-          Se muestran al comensal cuando elige "Transferencia" al pedir la cuenta, para que copie y pegue en su banca.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Text label="Banco" value={form.transferBank} onChange={(v) => set({ transferBank: v })} />
-          <Text label="Titular de la cuenta" value={form.transferHolder} onChange={(v) => set({ transferHolder: v })} />
-          <Text label="CLABE / número de cuenta" value={form.transferClabe} onChange={(v) => set({ transferClabe: v })} className="sm:col-span-2" />
-        </div>
       </div>
 
       <div className="flex items-center gap-3">
