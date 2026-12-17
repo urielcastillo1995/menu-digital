@@ -71,10 +71,13 @@ export default function ProductCard({
     flashAdded();
   }
 
-  const basePriceLabel = formatMoney(product.price, baseCurrency);
+  const hasRequiredModifiers = modifierGroups.some((g) => g.required && g.min >= 1);
+  const basePriceLabel = hasRequiredModifiers
+    ? `desde ${formatMoney(product.price, baseCurrency)}`
+    : formatMoney(product.price, baseCurrency);
   const converted =
     currency !== baseCurrency
-      ? formatMoney(convert(product.price, baseCurrency, currency, rates), currency)
+      ? (hasRequiredModifiers ? `desde ` : "") + formatMoney(convert(product.price, baseCurrency, currency, rates), currency)
       : null;
 
   // ── LIST layout ──────────────────────────────────────────────────────────
