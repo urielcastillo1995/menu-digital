@@ -71,7 +71,9 @@ export default function ProductCard({
     flashAdded();
   }
 
-  const hasRequiredModifiers = modifierGroups.some((g) => g.required && g.min >= 1);
+  const hasRequiredModifiers = modifierGroups.some(
+    (g) => g.required && g.min >= 1 && g.options.some((o) => (o.price ?? 0) > 0)
+  );
   const basePriceLabel = hasRequiredModifiers
     ? `desde ${formatMoney(product.price, baseCurrency)}`
     : formatMoney(product.price, baseCurrency);
