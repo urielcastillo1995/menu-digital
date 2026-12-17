@@ -233,7 +233,11 @@ export default function CartView(props: Props) {
     return {
       slug,
       type,
-      items: cart.lines.map((l) => ({ productId: l.productId, upsellId: l.upsellId, qty: l.qty, notes: l.notes, name: l.name })),
+      items: cart.lines.map((l) => ({
+        productId: l.productId, upsellId: l.upsellId, qty: l.qty, notes: l.notes, name: l.name,
+        unitPrice: l.unitPrice,
+        modifiers: l.modifiers?.map((m) => ({ groupName: m.groupName, optionName: m.optionName, price: m.price })),
+      })),
       tipPercent: tip,
       paymentMethod: payment,
       tableLabel: table ? `${T.tableNumber} ${table}` : undefined,
@@ -288,7 +292,11 @@ export default function CartView(props: Props) {
         const res = await fetch(`/api/orders/${addToOrderId}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            items: cart.lines.map((l) => ({ productId: l.productId, upsellId: l.upsellId, qty: l.qty, notes: l.notes, name: l.name })),
+            items: cart.lines.map((l) => ({
+              productId: l.productId, upsellId: l.upsellId, qty: l.qty, notes: l.notes, name: l.name,
+              unitPrice: l.unitPrice,
+              modifiers: l.modifiers?.map((m) => ({ groupName: m.groupName, optionName: m.optionName, price: m.price })),
+            })),
             tipPercent: tip,
           }),
         });

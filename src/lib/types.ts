@@ -223,12 +223,19 @@ export interface TableSession {
   createdAt: string;
 }
 
+export interface OrderModifier {
+  groupName: string;
+  optionName: string;
+  price: number;
+}
+
 export interface OrderItem {
   productId: string;
   name: string; // snapshot in diner's locale
   qty: number;
   unitPrice: number; // snapshot at order time
   notes?: string;
+  modifiers?: OrderModifier[];
 }
 
 export interface Order {

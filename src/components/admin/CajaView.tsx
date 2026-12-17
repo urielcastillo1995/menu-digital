@@ -21,7 +21,7 @@ function isReservationLate(arrivalTime: string | null | undefined): boolean {
 }
 
 interface TableRow { id: string; label: string; mesa: string; partySize: number; status: string; arrivalTime?: string | null; people: number; rounds: number; hasItems: boolean; }
-interface BillLine { name: string; qty: number; unitPrice: number; notes?: string; }
+interface BillLine { name: string; qty: number; unitPrice: number; notes?: string; modifiers?: { groupName: string; optionName: string; price: number }[]; }
 interface BillPerson { eater: string; subtotal: number; lines: BillLine[]; }
 interface Bill {
   table: { id: string; mesa: string; label: string; partySize: number; people: number; createdAt: string };
@@ -208,7 +208,15 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
                   <ul className="space-y-0.5 text-sm text-neutral-600">
                     {p.lines.map((l, i) => (
                       <li key={i} className="flex justify-between gap-2">
-                        <span>{l.qty}× {l.name}{l.notes ? <em className="text-neutral-400"> · {l.notes}</em> : null}</span>
+                        <span className="min-w-0">
+                          {l.qty}× {l.name}
+                          {l.modifiers && l.modifiers.length > 0 && (
+                            <span className="ml-1 text-xs text-neutral-500">
+                              ({l.modifiers.map((m) => m.optionName).join(", ")})
+                            </span>
+                          )}
+                          {l.notes ? <em className="text-neutral-400"> · {l.notes}</em> : null}
+                        </span>
                         <span className="shrink-0">{fmt(l.unitPrice * l.qty)}</span>
                       </li>
                     ))}
