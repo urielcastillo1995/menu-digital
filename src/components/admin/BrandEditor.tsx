@@ -62,6 +62,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
     phone: restaurant.phone ?? "",
     hours: restaurant.hours ?? "",
     instagram: restaurant.socials?.instagram ?? "",
+    facebook: restaurant.socials?.facebook ?? "",
     whatsapp: restaurant.socials?.whatsapp ?? "",
     tipPresets: restaurant.tipPresets.join(", "),
     deliveryFee: restaurant.deliveryFee,
@@ -114,7 +115,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
           address: form.address,
           phone: form.phone,
           hours: form.hours,
-          socials: { instagram: form.instagram, whatsapp: form.whatsapp },
+          socials: { instagram: form.instagram, facebook: form.facebook, whatsapp: form.whatsapp },
           tipPresets: form.tipPresets.split(",").map((s) => Number(s.trim())).filter((n) => !isNaN(n)),
           deliveryFee: Number(form.deliveryFee),
           taxIncluded: form.taxIncluded,
@@ -198,6 +199,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
               <Text label="Teléfono" value={form.phone} onChange={(v) => set({ phone: v })} />
               <Text label="Horario visible (ej. Lun–Dom 13–23h)" value={form.hours} onChange={(v) => set({ hours: v })} />
               <Text label="Instagram" value={form.instagram} onChange={(v) => set({ instagram: v })} />
+              <Text label="Facebook (usuario o página)" value={form.facebook} onChange={(v) => set({ facebook: v })} />
               <Text label="WhatsApp (con código de país, ej. 521XXXXXXXXXX)" value={form.whatsapp} onChange={(v) => set({ whatsapp: v })} />
               {form.whatsapp && (
                 <div className="flex items-center justify-between rounded-xl border border-neutral-200 px-4 py-3">

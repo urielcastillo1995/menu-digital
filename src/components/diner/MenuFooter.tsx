@@ -123,16 +123,39 @@ export default function MenuFooter({ restaurant, locale }: Props) {
             <p className="text-sm font-semibold" style={{ color: openNow ? "#4ade80" : "#f87171" }}>
               {openNow ? (locale === "en" ? "● Open now" : "● Abierto ahora") : (locale === "en" ? "● Closed" : "● Cerrado ahora")}
             </p>
-            {WEEKDAYS.map((day) => {
-              const d = brand.hoursWeekly?.[day];
-              if (!d) return null;
-              return (
-                <div key={day} className="flex justify-between text-xs" style={{ color: "var(--menu-text)", opacity: 0.7 }}>
-                  <span className="font-medium">{DAY_SHORT[day]?.[locale] ?? day}</span>
-                  <span>{d.closed ? (locale === "en" ? "Closed" : "Cerrado") : `${d.open} – ${d.close}`}</span>
-                </div>
-              );
-            })}
+            {/* Group consecutive days with same hours */}
+            {(() => {
+              const hrs = brand.hoursWeekly;
+              if (!hrs) return null;
+              const groups: { start: number; end: number; label: string }[] = [];
+              let i = 0;
+              while (i < WEEKDAYS.length) {
+                const day = WEEKDAYS[i];
+                const d = hrs[day];
+                const label = d?.closed ? (locale === "en" ? "Closed" : "Cerrado") : d ? `${d.open} – ${d.close}` : null;
+                if (!label) { i++; continue; }
+                let j = i + 1;
+                while (j < WEEKDAYS.length) {
+                  const nd = hrs[WEEKDAYS[j]];
+                  const nl = nd?.closed ? (locale === "en" ? "Closed" : "Cerrado") : nd ? `${nd.open} – ${nd.close}` : null;
+                  if (nl !== label) break;
+                  j++;
+                }
+                groups.push({ start: i, end: j - 1, label });
+                i = j;
+              }
+              return groups.map((g, idx) => {
+                const startLabel = DAY_SHORT[WEEKDAYS[g.start]]?.[locale] ?? WEEKDAYS[g.start];
+                const endLabel = DAY_SHORT[WEEKDAYS[g.end]]?.[locale] ?? WEEKDAYS[g.end];
+                const rangeLabel = g.start === g.end ? startLabel : `${startLabel} – ${endLabel}`;
+                return (
+                  <div key={idx} className="flex justify-between text-xs" style={{ color: "var(--menu-text)", opacity: 0.7 }}>
+                    <span className="font-medium">{rangeLabel}</span>
+                    <span>{g.label}</span>
+                  </div>
+                );
+              });
+            })()}
           </div>
         </div>
       )}
