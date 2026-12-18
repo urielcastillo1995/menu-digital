@@ -107,8 +107,8 @@ export default function ProductCard({
           </div>
           <div className="flex flex-1 items-center gap-2 px-3 py-2">
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-semibold leading-tight">{t(product.name, locale)}</h3>
-              <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-500">{t(product.description, locale)}</p>
+              <h3 className="text-sm font-semibold leading-tight" style={{ color: "var(--card-text)" }}>{t(product.name, locale)}</h3>
+              <p className="mt-0.5 line-clamp-1 text-[11px]" style={{ color: "var(--card-text, #737373)", opacity: 0.7 }}>{t(product.description, locale)}</p>
               <div className="mt-1 font-bold text-brand text-sm">{basePriceLabel}</div>
             </div>
             <button
@@ -140,13 +140,13 @@ export default function ProductCard({
         <div className={`flex items-center gap-3 border-b border-neutral-100 px-1 py-3 ${soldOut ? "opacity-60" : ""}`}>
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
-              <h3 className="text-sm font-semibold leading-tight">{t(product.name, locale)}</h3>
+              <h3 className="text-sm font-semibold leading-tight" style={{ color: "var(--card-text)" }}>{t(product.name, locale)}</h3>
               {menu.sections.diet && product.dietTags.slice(0, 2).map((d) => {
                 const tt = tagText("diet", d, menu.diet, locale);
                 return <span key={d} className="text-xs" title={tt.label}>{tt.emoji}</span>;
               })}
             </div>
-            <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-500">{t(product.description, locale)}</p>
+            <p className="mt-0.5 line-clamp-1 text-[11px]" style={{ color: "var(--card-text, #737373)", opacity: 0.7 }}>{t(product.description, locale)}</p>
           </div>
           <div className="shrink-0 text-right">
             <div className="font-bold text-brand">{basePriceLabel}</div>
@@ -239,13 +239,13 @@ export default function ProductCard({
 
           <div className="p-3">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="text-[15px] font-semibold leading-tight">{t(product.name, locale)}</h3>
+              <h3 className="text-[15px] font-semibold leading-tight" style={{ color: "var(--card-text)" }}>{t(product.name, locale)}</h3>
               <div className="text-right shrink-0">
                 <div className="font-bold text-brand">{basePriceLabel}</div>
-                {converted && <div className="text-[11px] text-neutral-500">≈ {converted}</div>}
+                {converted && <div className="text-[11px]" style={{ color: "var(--card-text, #737373)", opacity: 0.6 }}>≈ {converted}</div>}
               </div>
             </div>
-            <p className="mt-1 line-clamp-2 text-xs text-neutral-500">{t(product.description, locale)}</p>
+            <p className="mt-1 line-clamp-2 text-xs" style={{ color: "var(--card-text, #737373)", opacity: 0.7 }}>{t(product.description, locale)}</p>
 
             <div className="mt-2 flex flex-wrap items-center gap-1">
               {menu.sections.diet && product.dietTags.slice(0, 3).map((d) => {

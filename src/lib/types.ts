@@ -88,7 +88,8 @@ export interface Brand {
   cardRadius?: CardRadius; // border-radius of product cards
   cardShadow?: CardShadow; // shadow of product cards
   productLayout?: MenuLayout; // how products are displayed
-  categoryBarBg?: string;  // background of the category chips bar
+  categoryBarBg?: string;
+  textColor?: string;  // background of the category chips bar
   description?: I18nText;
   hoursWeekly?: WeeklyHours; // structured opening hours (stored in brand jsonb)
   transfer?: { bank?: string; clabe?: string; holder?: string }; // datos para pago por transferencia

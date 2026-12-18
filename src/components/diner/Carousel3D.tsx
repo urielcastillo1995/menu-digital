@@ -93,12 +93,12 @@ export function Carousel3D({ products, onAdd, formatPrice }: Props) {
         >‹</button>
 
         <div className="text-center">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-widest opacity-50">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-widest opacity-50" style={{ color: "var(--menu-text)" }}>
             {active + 1} de {products.length}
           </div>
-          <h3 className="text-lg font-extrabold uppercase tracking-wide">{p?.name.es}</h3>
+          <h3 className="text-lg font-extrabold uppercase tracking-wide" style={{ color: "var(--menu-text)" }}>{p?.name.es}</h3>
           {p?.description?.es && (
-            <p className="mt-0.5 text-sm opacity-60 line-clamp-1">{p.description.es}</p>
+            <p className="mt-0.5 text-sm line-clamp-1" style={{ color: "var(--menu-text)", opacity: 0.65 }}>{p.description.es}</p>
           )}
           <div className="mt-2 flex items-center justify-center gap-3">
             <span className="text-xl font-bold" style={{ color: "var(--brand)" }}>

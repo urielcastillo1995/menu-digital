@@ -45,6 +45,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
     cardShadow: (restaurant.brand.cardShadow ?? "sm") as CardShadow,
     productLayout: (restaurant.brand.productLayout ?? "grid") as MenuLayout,
     categoryBarBg: restaurant.brand.categoryBarBg ?? "#111111",
+    textColor: restaurant.brand.textColor ?? "",
   });
   const setT = (patch: Partial<typeof theme>) => { setTheme((t) => ({ ...t, ...patch })); setSaved(false); };
 
@@ -139,6 +140,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
             cardShadow: theme.cardShadow,
             productLayout: theme.productLayout,
             categoryBarBg: theme.categoryBarBg,
+            textColor: theme.textColor || undefined,
           },
         }),
       });
@@ -239,6 +241,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
                   { label: "Fondo de página", colorKey: "bgColor" as const, isForm: false },
                   { label: "Fondo de tarjetas", colorKey: "cardBg" as const, isForm: false },
                   { label: "Fondo barra de categorías", colorKey: "categoryBarBg" as const, isForm: false },
+                  { label: "Color de texto (auto si vacío)", colorKey: "textColor" as const, isForm: false },
                 ]).map(({ label, colorKey, isForm }) => {
                   const val = isForm ? form[colorKey as keyof typeof form] as string : theme[colorKey as keyof typeof theme] as string;
                   const onChange = isForm

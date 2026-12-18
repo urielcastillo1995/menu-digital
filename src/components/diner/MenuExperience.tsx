@@ -77,12 +77,34 @@ export default function MenuExperience({ restaurant, categories, products, table
 
   // Apply brand color + a11y classes + theme
   useEffect(() => {
-    const { primaryColor, bgColor, cardBg, cardRadius, cardShadow, fontFamily, categoryBarBg } = restaurant.brand;
+    const { primaryColor, bgColor, cardBg, cardRadius, cardShadow, fontFamily, categoryBarBg, textColor } = restaurant.brand;
     const root = document.documentElement;
     root.style.setProperty("--brand", primaryColor);
     root.style.setProperty("--menu-bg", bgColor ?? "#faf8f5");
     root.style.setProperty("--card-bg", cardBg ?? "#ffffff");
     root.style.setProperty("--cat-bar-bg", categoryBarBg ?? "#111111");
+
+    // Auto text color: if manual override exists use it, else auto-detect from bg luminance
+    const resolvedText = (() => {
+      if (textColor) return textColor;
+      const hex = (bgColor ?? "#faf8f5").replace("#", "");
+      const r = parseInt(hex.slice(0, 2), 16) / 255;
+      const g = parseInt(hex.slice(2, 4), 16) / 255;
+      const b = parseInt(hex.slice(4, 6), 16) / 255;
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      return lum < 0.4 ? "#ffffff" : "#1a1a1a";
+    })();
+    const cardText = (() => {
+      if (textColor) return textColor;
+      const hex = (cardBg ?? "#ffffff").replace("#", "");
+      const r = parseInt(hex.slice(0, 2), 16) / 255;
+      const g = parseInt(hex.slice(2, 4), 16) / 255;
+      const b = parseInt(hex.slice(4, 6), 16) / 255;
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      return lum < 0.4 ? "#ffffff" : "#1a1a1a";
+    })();
+    root.style.setProperty("--menu-text", resolvedText);
+    root.style.setProperty("--card-text", cardText);
     const radiusMap = { sm: "8px", md: "16px", lg: "24px", xl: "9999px" };
     root.style.setProperty("--card-radius", radiusMap[cardRadius ?? "md"]);
     const shadowMap = {
@@ -378,7 +400,7 @@ export default function MenuExperience({ restaurant, categories, products, table
 
           return (
           <section key={cat.id}>
-            <h2 className="mb-2 px-1 text-sm font-bold uppercase tracking-wide text-neutral-500">
+            <h2 className="mb-2 px-1 text-sm font-bold uppercase tracking-wide" style={{ color: "var(--menu-text, #737373)", opacity: 0.7 }}>
               {t(cat.name, settings.locale)}
             </h2>
             {catLayout === "carousel3d" ? (

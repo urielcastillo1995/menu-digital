@@ -82,12 +82,12 @@ export function CarouselH({ products, onAdd, formatPrice }: Props) {
       {/* Product info */}
       {p && (
         <div className="px-4 pb-6 text-center">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-widest opacity-50">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-widest opacity-50" style={{ color: "var(--menu-text)" }}>
             {active + 1} de {products.length}
           </div>
-          <h3 className="text-xl font-extrabold uppercase tracking-wide">{p.name.es}</h3>
+          <h3 className="text-xl font-extrabold uppercase tracking-wide" style={{ color: "var(--menu-text)" }}>{p.name.es}</h3>
           {p.description?.es && (
-            <p className="mt-1 text-sm opacity-60 line-clamp-2">{p.description.es}</p>
+            <p className="mt-1 text-sm line-clamp-2" style={{ color: "var(--menu-text)", opacity: 0.65 }}>{p.description.es}</p>
           )}
           <div className="mt-3 flex items-center justify-center gap-4">
             <span className="text-2xl font-bold" style={{ color: "var(--brand)" }}>
