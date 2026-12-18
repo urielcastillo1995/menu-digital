@@ -17,6 +17,7 @@ import PromoCarousel from "./PromoCarousel";
 import { useCart } from "./cart-store";
 import { useSettings } from "./useSettings";
 import { LOCALES } from "@/lib/types";
+import MenuFooter from "./MenuFooter";
 import { CarouselH } from "./CarouselH";
 import { Carousel3D } from "./Carousel3D";
 
@@ -462,6 +463,9 @@ export default function MenuExperience({ restaurant, categories, products, table
           );
         })}
       </div>
+
+      {/* Footer */}
+      <MenuFooter restaurant={restaurant} locale={settings.locale} />
 
       {/* Chatbot */}
       <Chatbot
