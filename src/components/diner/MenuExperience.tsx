@@ -184,7 +184,7 @@ export default function MenuExperience({ restaurant, categories, products, table
   return (
     <div className="mx-auto min-h-screen max-w-md pb-28" style={{ background: "var(--menu-bg)", fontFamily: "var(--menu-font)" }}>
       {/* Utility controls — very top, sticky */}
-      <div className="sticky top-0 z-30 flex items-center justify-end gap-1 border-b bg-white/95 px-3 py-1.5 backdrop-blur">
+      <div className="sticky top-0 z-30 flex items-center justify-end gap-1 px-3 py-1.5" style={{ background: "var(--menu-bg)" }}>
         <select
           value={settings.locale}
           onChange={(e) => update({ locale: e.target.value as typeof settings.locale })}
@@ -265,17 +265,7 @@ export default function MenuExperience({ restaurant, categories, products, table
           </div>
         )}
 
-        {/* Row 2: search only */}
-        <div className="border-b bg-white/95 px-3 py-2 backdrop-blur">
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={T.searchPlaceholder}
-            className="w-full rounded-full border border-neutral-200 bg-neutral-50 px-4 py-2 text-sm outline-none focus:border-brand"
-          />
-        </div>
-
-        {/* Row 3: category chips — dark bar */}
+        {/* Row 2: category chips — dark bar */}
         <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 py-2.5" style={{ background: "var(--cat-bar-bg, #111)" }}>
           <button
             type="button"
