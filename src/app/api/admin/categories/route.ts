@@ -21,12 +21,13 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const session = await guard();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id, name, order, visible, schedule } = (await req.json()) as {
+  const { id, name, order, visible, schedule, layout } = (await req.json()) as {
     id: string; name?: I18nText; order?: number; visible?: boolean;
     schedule?: { start: string; end: string } | null;
+    layout?: string;
   };
   const restaurantId = (await resolveRestaurantId(session)) ?? session.restaurantId!;
-  await updateCategory(id, { name, order, visible, schedule }, restaurantId);
+  await updateCategory(id, { name, order, visible, schedule, layout: layout as import("@/lib/types").CategoryLayout | undefined }, restaurantId);
   return NextResponse.json({ ok: true });
 }
 

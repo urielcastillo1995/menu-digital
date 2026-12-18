@@ -141,6 +141,8 @@ export interface Restaurant {
   stripeConfigured?: boolean;
 }
 
+export type CategoryLayout = "grid" | "list" | "carousel3d" | "carouselH";
+
 export interface Category {
   id: string;
   restaurantId: string;
@@ -148,6 +150,7 @@ export interface Category {
   order: number;
   visible?: boolean; // hide from the diner menu without deleting
   schedule?: { start: string; end: string } | null; // only visible in this time window (HH:MM); null = always
+  layout?: CategoryLayout;
 }
 
 export interface Product {

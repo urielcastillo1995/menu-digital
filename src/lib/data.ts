@@ -101,7 +101,7 @@ function mapRestaurant(r: any): Restaurant {
   };
 }
 function mapCategory(c: any): Category {
-  return { id: c.id, restaurantId: c.restaurant_id, name: c.name, order: c.sort_order, visible: c.visible ?? true, schedule: c.schedule ?? null };
+  return { id: c.id, restaurantId: c.restaurant_id, name: c.name, order: c.sort_order, visible: c.visible ?? true, schedule: c.schedule ?? null, layout: c.layout ?? "grid" };
 }
 function mapProduct(p: any): Product {
   return {
@@ -963,13 +963,14 @@ export async function createCategory(restaurantId: string, name: I18nText): Prom
   return cat;
 }
 
-export async function updateCategory(id: string, patch: Partial<Pick<Category, "name" | "order" | "visible" | "schedule">>, restaurantId?: string): Promise<void> {
+export async function updateCategory(id: string, patch: Partial<Pick<Category, "name" | "order" | "visible" | "schedule" | "layout">>, restaurantId?: string): Promise<void> {
   const c = store().categories.find((x) => x.id === id);
   if (c) {
     if (patch.name !== undefined) c.name = patch.name;
     if (patch.order !== undefined) c.order = patch.order;
     if (patch.visible !== undefined) c.visible = patch.visible;
     if (patch.schedule !== undefined) c.schedule = patch.schedule;
+    if (patch.layout !== undefined) c.layout = patch.layout;
   }
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
@@ -979,6 +980,7 @@ export async function updateCategory(id: string, patch: Partial<Pick<Category, "
       if (patch.order !== undefined) row.sort_order = patch.order;
       if (patch.visible !== undefined) row.visible = patch.visible;
       if (patch.schedule !== undefined) row.schedule = patch.schedule;
+      if (patch.layout !== undefined) row.layout = patch.layout;
       let q = admin.from("categories").update(row).eq("id", id);
       if (restaurantId) q = q.eq("restaurant_id", restaurantId);
       await q;

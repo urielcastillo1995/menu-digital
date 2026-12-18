@@ -17,6 +17,8 @@ import PromoCarousel from "./PromoCarousel";
 import { useCart } from "./cart-store";
 import { useSettings } from "./useSettings";
 import { LOCALES } from "@/lib/types";
+import { CarouselH } from "./CarouselH";
+import { Carousel3D } from "./Carousel3D";
 
 interface Props {
   restaurant: Restaurant;
@@ -351,12 +353,50 @@ export default function MenuExperience({ restaurant, categories, products, table
         {grouped.length === 0 && (
           <p className="py-16 text-center text-sm text-neutral-400">🙁 {T.search}: 0</p>
         )}
-        {grouped.map(({ cat, items }) => (
+        {grouped.map(({ cat, items }) => {
+          const catLayout = cat.layout ?? layout;
+          const addProduct = (p: (typeof items)[number], opts?: { upsellId?: string; upsellName?: string; upsellPrice?: number; modifiers?: { groupId: string; groupName: string; optionId: string; optionName: string; price: number }[]; modifierKey?: string; note?: string; qty?: number }) => {
+            const baseName = t(p.name, settings.locale);
+            const mods = opts?.modifiers ?? [];
+            cart.add({
+              productId: p.id,
+              upsellId: opts?.upsellId,
+              name: opts?.upsellName ? `${baseName} · ${opts.upsellName}` : baseName,
+              unitPrice: p.price + (opts?.upsellPrice ?? 0) + mods.reduce((s, m) => s + m.price, 0),
+              imageUrl: p.imageUrl,
+              notes: opts?.note || undefined,
+              modifiers: mods.length ? mods : undefined,
+              modifierKey: opts?.modifierKey || undefined,
+              qty: opts?.qty ?? 1,
+            });
+          };
+          const fmtPrice = (n: number) => {
+            const sym = CURRENCIES.find((c) => c.code === settings.currency)?.symbol ?? "$";
+            const rate = (rates as Record<string, number>)[settings.currency] ?? 1;
+            return `${sym}${(n * rate).toFixed(2)}`;
+          };
+
+          return (
           <section key={cat.id}>
             <h2 className="mb-2 px-1 text-sm font-bold uppercase tracking-wide text-neutral-500">
               {t(cat.name, settings.locale)}
             </h2>
-            <div className={layout === "grid" ? "grid grid-cols-1 gap-3" : "flex flex-col gap-2"}>
+            {catLayout === "carousel3d" ? (
+              <Carousel3D
+                products={items}
+                onAdd={(p) => addProduct(p)}
+                formatPrice={fmtPrice}
+              />
+            ) : catLayout === "carouselH" ? (
+              <CarouselH
+                products={items}
+                onAdd={(p) => addProduct(p)}
+                currency={settings.currency}
+                formatPrice={fmtPrice}
+                T={{ addToCart: T.addToCart }}
+              />
+            ) : (
+            <div className={catLayout === "grid" ? "grid grid-cols-1 gap-3" : "flex flex-col gap-2"}>
               {items.map((p) => (
                 <ProductCard
                   key={p.id}
@@ -370,26 +410,17 @@ export default function MenuExperience({ restaurant, categories, products, table
                   isFavorite={settings.favorites.includes(p.id)}
                   onToggleFavorite={() => toggleFavorite(p.id)}
                   nameOf={nameOf}
-                  cardLayout={layout}
+                  cardLayout={catLayout === "list" ? "list" : "grid"}
                   onAdd={({ upsellId, upsellName, upsellPrice, modifiers, modifierKey, note, qty }) => {
-                    const baseName = t(p.name, settings.locale);
-                    cart.add({
-                      productId: p.id,
-                      upsellId,
-                      name: upsellName ? `${baseName} · ${upsellName}` : baseName,
-                      unitPrice: p.price + (upsellPrice ?? 0) + modifiers.reduce((s, m) => s + m.price, 0),
-                      imageUrl: p.imageUrl,
-                      notes: note || undefined,
-                      modifiers: modifiers.length ? modifiers : undefined,
-                      modifierKey: modifierKey || undefined,
-                      qty,
-                    });
+                    addProduct(p, { upsellId, upsellName, upsellPrice, modifiers, modifierKey, note, qty });
                   }}
                 />
               ))}
             </div>
+            )}
           </section>
-        ))}
+          );
+        })}
       </div>
 
       {/* Chatbot */}

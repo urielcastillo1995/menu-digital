@@ -38,6 +38,14 @@ export default function MenuManager({
     });
   }
 
+  async function saveCategoryLayout(id: string, layout: string) {
+    setCats((cur) => cur.map((c) => (c.id === id ? { ...c, layout: layout as Category["layout"] } : c)));
+    await fetch("/api/admin/categories", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, layout }),
+    });
+  }
+
   // Re-seed from server after refresh.
   useEffect(() => { setCats(categories); }, [categories]);
   useEffect(() => { setProds(products); }, [products]);
@@ -189,6 +197,17 @@ export default function MenuManager({
               {hidden && <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] text-neutral-600">Oculta</span>}
               {canEdit && (
                 <div className="ml-auto flex items-center gap-2">
+                  <select
+                    value={cat.layout ?? "grid"}
+                    onChange={(e) => saveCategoryLayout(cat.id, e.target.value)}
+                    className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs text-neutral-600"
+                    title="Estilo de esta categoría"
+                  >
+                    <option value="grid">⊞ Cuadrícula</option>
+                    <option value="list">☰ Lista</option>
+                    <option value="carouselH">↔ Carrusel</option>
+                    <option value="carousel3d">🎡 Arco 3D</option>
+                  </select>
                   <button onClick={() => setSchedulingCat(cat)} className="text-neutral-400 hover:text-neutral-700" title="Horario de la categoría">⏰</button>
                   <button onClick={() => toggleCatVisible(cat.id, hidden)} className="text-neutral-400 hover:text-neutral-700" title={hidden ? "Mostrar" : "Ocultar"}>
                     {hidden ? "🙈" : "👁️"}
