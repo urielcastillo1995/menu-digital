@@ -183,8 +183,8 @@ export default function MenuExperience({ restaurant, categories, products, table
 
   return (
     <div className="mx-auto min-h-screen max-w-md pb-28" style={{ background: "var(--menu-bg)", fontFamily: "var(--menu-font)" }}>
-      {/* Utility controls — very top */}
-      <div className="flex items-center justify-end gap-1 bg-white/95 px-3 py-1.5 backdrop-blur">
+      {/* Utility controls — very top, sticky */}
+      <div className="sticky top-0 z-30 flex items-center justify-end gap-1 border-b bg-white/95 px-3 py-1.5 backdrop-blur">
         <select
           value={settings.locale}
           onChange={(e) => update({ locale: e.target.value as typeof settings.locale })}
@@ -255,7 +255,7 @@ export default function MenuExperience({ restaurant, categories, products, table
       )}
 
       {/* Settings bar */}
-      <div className="sticky top-0 z-20">
+      <div className="sticky top-[33px] z-20">
         {/* Row 1: mesa label (if any) */}
         {table && (
           <div className="flex items-center border-b bg-white/95 px-3 py-1 backdrop-blur">
