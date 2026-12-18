@@ -251,28 +251,29 @@ export default function MenuExperience({ restaurant, categories, products, table
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/10" />
 
-        {/* Logo centrado en el banner */}
-        {restaurant.brand.logoUrl && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={restaurant.brand.logoUrl}
-              alt={restaurant.name}
-              className="h-20 w-20 rounded-full object-cover shadow-xl ring-2 ring-white/60"
-            />
-          </div>
-        )}
-
         <div className="absolute bottom-3 left-4 right-4 text-white">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold drop-shadow">{restaurant.name}</h1>
-            {openNow !== null && (
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${openNow ? "bg-emerald-500" : "bg-neutral-600"}`}>
-                {openNow ? "● Abierto" : "● Cerrado"}
-              </span>
+          <div className="flex items-end gap-3">
+            {/* Logo pequeño junto al nombre */}
+            {restaurant.brand.logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={restaurant.brand.logoUrl}
+                alt={restaurant.name}
+                className="h-11 w-11 shrink-0 rounded-full object-cover shadow-lg ring-2 ring-white/70"
+              />
             )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-bold drop-shadow truncate">{restaurant.name}</h1>
+                {openNow !== null && (
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${openNow ? "bg-emerald-500" : "bg-neutral-600"}`}>
+                    {openNow ? "● Abierto" : "● Cerrado"}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs opacity-90 truncate">{t(restaurant.brand.description, settings.locale)}</p>
+            </div>
           </div>
-          <p className="text-xs opacity-90">{t(restaurant.brand.description, settings.locale)}</p>
         </div>
       </div>
 
