@@ -183,6 +183,42 @@ export default function MenuExperience({ restaurant, categories, products, table
 
   return (
     <div className="mx-auto min-h-screen max-w-md pb-28" style={{ background: "var(--menu-bg)", fontFamily: "var(--menu-font)" }}>
+      {/* Utility controls — very top */}
+      <div className="flex items-center justify-end gap-1 bg-white/95 px-3 py-1.5 backdrop-blur">
+        <select
+          value={settings.locale}
+          onChange={(e) => update({ locale: e.target.value as typeof settings.locale })}
+          className="rounded-lg border border-neutral-200 px-1.5 py-0.5 text-xs"
+          aria-label={T.language}
+        >
+          {availableLocales.map((l) => (
+            <option key={l} value={l}>{LOCALE_FLAGS[l]} {LOCALE_LABELS[l]}</option>
+          ))}
+        </select>
+        {caps.currencyConverter && (
+          <select
+            value={settings.currency}
+            onChange={(e) => update({ currency: e.target.value as CurrencyCode })}
+            className="rounded-lg border border-neutral-200 px-1.5 py-0.5 text-xs"
+            aria-label={T.currency}
+          >
+            {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+          </select>
+        )}
+        <button
+          type="button"
+          onClick={() => update({ largeText: !settings.largeText })}
+          className={`rounded-lg border px-1.5 py-0.5 text-xs ${settings.largeText ? "border-brand text-brand" : "border-neutral-200"}`}
+          title={T.accessibleMode}
+        >A+</button>
+        <button
+          type="button"
+          onClick={() => update({ highContrast: !settings.highContrast })}
+          className={`rounded-lg border px-1.5 py-0.5 text-xs ${settings.highContrast ? "border-brand text-brand" : "border-neutral-200"}`}
+          title={T.accessibleMode}
+        >◐</button>
+      </div>
+
       {/* Banner */}
       <div className="relative h-40 w-full overflow-hidden bg-neutral-200">
         {restaurant.brand.bannerUrl && (
@@ -220,48 +256,14 @@ export default function MenuExperience({ restaurant, categories, products, table
 
       {/* Settings bar */}
       <div className="sticky top-0 z-20">
-        {/* Row 1: utility controls */}
-        <div className="flex items-center gap-2 border-b bg-white/95 px-3 py-1.5 backdrop-blur">
-          {table && (
+        {/* Row 1: mesa label (if any) */}
+        {table && (
+          <div className="flex items-center border-b bg-white/95 px-3 py-1 backdrop-blur">
             <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">
               🍽️ {T.tableNumber} {table}
             </span>
-          )}
-          <div className="ml-auto flex items-center gap-1">
-            <select
-              value={settings.locale}
-              onChange={(e) => update({ locale: e.target.value as typeof settings.locale })}
-              className="rounded-lg border border-neutral-200 px-1.5 py-0.5 text-xs"
-              aria-label={T.language}
-            >
-              {availableLocales.map((l) => (
-                <option key={l} value={l}>{LOCALE_FLAGS[l]} {LOCALE_LABELS[l]}</option>
-              ))}
-            </select>
-            {caps.currencyConverter && (
-              <select
-                value={settings.currency}
-                onChange={(e) => update({ currency: e.target.value as CurrencyCode })}
-                className="rounded-lg border border-neutral-200 px-1.5 py-0.5 text-xs"
-                aria-label={T.currency}
-              >
-                {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
-              </select>
-            )}
-            <button
-              type="button"
-              onClick={() => update({ largeText: !settings.largeText })}
-              className={`rounded-lg border px-1.5 py-0.5 text-xs ${settings.largeText ? "border-brand text-brand" : "border-neutral-200"}`}
-              title={T.accessibleMode}
-            >A+</button>
-            <button
-              type="button"
-              onClick={() => update({ highContrast: !settings.highContrast })}
-              className={`rounded-lg border px-1.5 py-0.5 text-xs ${settings.highContrast ? "border-brand text-brand" : "border-neutral-200"}`}
-              title={T.accessibleMode}
-            >◐</button>
           </div>
-        </div>
+        )}
 
         {/* Row 2: search only */}
         <div className="border-b bg-white/95 px-3 py-2 backdrop-blur">
