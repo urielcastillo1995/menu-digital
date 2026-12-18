@@ -46,6 +46,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
     productLayout: (restaurant.brand.productLayout ?? "grid") as MenuLayout,
     categoryBarBg: restaurant.brand.categoryBarBg ?? "#111111",
     textColor: restaurant.brand.textColor ?? "",
+    floatImages: restaurant.brand.floatImages ?? false,
   });
   const setT = (patch: Partial<typeof theme>) => { setTheme((t) => ({ ...t, ...patch })); setSaved(false); };
 
@@ -141,6 +142,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
             productLayout: theme.productLayout,
             categoryBarBg: theme.categoryBarBg,
             textColor: theme.textColor || undefined,
+            floatImages: theme.floatImages,
           },
         }),
       });
@@ -294,6 +296,21 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
             </div>
 
             <div>
+              {/* Float images toggle */}
+              <div className="mb-4 flex items-center justify-between rounded-xl border border-neutral-200 px-4 py-3">
+                <div>
+                  <p className="text-sm font-semibold text-neutral-700">🪄 Imágenes flotantes</p>
+                  <p className="text-xs text-neutral-400">Las fotos de los productos suben y bajan suavemente</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setT({ floatImages: !theme.floatImages })}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${theme.floatImages ? "bg-[#E8552A]" : "bg-neutral-200"}`}
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${theme.floatImages ? "translate-x-5" : "translate-x-0.5"}`} />
+                </button>
+              </div>
+
               <p className="mb-2 text-sm font-semibold text-neutral-700">Layout de productos</p>
               <div className="grid grid-cols-3 gap-2">
                 {([

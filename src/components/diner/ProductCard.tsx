@@ -30,6 +30,8 @@ interface Props {
   onAdd: (params: AddParams) => void;
   nameOf: (id: string) => string;
   cardLayout?: MenuLayout;
+  floatImages?: boolean;
+  floatIndex?: number;
 }
 
 const cardStyle = {
@@ -41,7 +43,9 @@ const cardStyle = {
 export default function ProductCard({
   product, locale, currency, baseCurrency, rates, showVideo, menu,
   isFavorite, onToggleFavorite, onAdd, nameOf, cardLayout = "grid",
+  floatImages = false, floatIndex = 0,
 }: Props) {
+  const floatClass = floatImages ? `img-float img-float-${(floatIndex % 6) + 1}` : "";
   const [flipped, setFlipped] = useState(false);
   const [showSheet, setShowSheet] = useState(false);
   const [added, setAdded] = useState(false);
@@ -90,7 +94,7 @@ export default function ProductCard({
           className={`flex overflow-hidden border border-black/5 ${soldOut ? "opacity-60" : ""}`}
           style={cardStyle}
         >
-          <div className="relative h-24 w-24 shrink-0 bg-neutral-100">
+          <div className={`relative h-24 w-24 shrink-0 bg-neutral-100 overflow-hidden ${floatClass}`}>
             {product.videoUrl && showVideo ? (
               <video src={product.videoUrl} className="h-full w-full object-cover" muted loop playsInline autoPlay />
             ) : product.imageUrl ? (
@@ -189,7 +193,7 @@ export default function ProductCard({
             className="block w-full cursor-pointer text-left"
             aria-label={t(product.name, locale)}
           >
-            <div className="relative aspect-[4/3] bg-neutral-100">
+            <div className={`relative aspect-[4/3] bg-neutral-100 overflow-hidden ${floatClass}`}>
               {product.videoUrl && showVideo ? (
                 <video src={product.videoUrl} className="h-full w-full object-cover" muted loop playsInline autoPlay />
               ) : product.imageUrl ? (

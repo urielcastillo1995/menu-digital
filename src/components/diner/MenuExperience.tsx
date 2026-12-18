@@ -419,7 +419,7 @@ export default function MenuExperience({ restaurant, categories, products, table
               />
             ) : (
             <div className={catLayout === "grid" ? "grid grid-cols-1 gap-3" : "flex flex-col gap-2"}>
-              {items.map((p) => (
+              {items.map((p, pi) => (
                 <ProductCard
                   key={p.id}
                   product={p}
@@ -433,6 +433,8 @@ export default function MenuExperience({ restaurant, categories, products, table
                   onToggleFavorite={() => toggleFavorite(p.id)}
                   nameOf={nameOf}
                   cardLayout={catLayout === "list" ? "list" : "grid"}
+                  floatImages={restaurant.brand.floatImages}
+                  floatIndex={pi}
                   onAdd={({ upsellId, upsellName, upsellPrice, modifiers, modifierKey, note, qty }) => {
                     addProduct(p, { upsellId, upsellName, upsellPrice, modifiers, modifierKey, note, qty });
                   }}

@@ -89,7 +89,8 @@ export interface Brand {
   cardShadow?: CardShadow; // shadow of product cards
   productLayout?: MenuLayout; // how products are displayed
   categoryBarBg?: string;
-  textColor?: string;  // background of the category chips bar
+  textColor?: string;
+  floatImages?: boolean;  // background of the category chips bar
   description?: I18nText;
   hoursWeekly?: WeeklyHours; // structured opening hours (stored in brand jsonb)
   transfer?: { bank?: string; clabe?: string; holder?: string }; // datos para pago por transferencia

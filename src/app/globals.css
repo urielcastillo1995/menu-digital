@@ -68,3 +68,19 @@ body {
     transition: none;
   }
 }
+
+/* Floating image animation */
+@keyframes img-float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-8px); }
+}
+
+.img-float {
+  animation: img-float 3.2s ease-in-out infinite;
+}
+.img-float-1 { animation-delay: 0.4s; }
+.img-float-2 { animation-delay: 0.8s; }
+.img-float-3 { animation-delay: 1.2s; }
+.img-float-4 { animation-delay: 1.6s; }
+.img-float-5 { animation-delay: 2.0s; }
+.img-float-6 { animation-delay: 2.4s; }
