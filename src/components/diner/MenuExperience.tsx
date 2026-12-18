@@ -408,6 +408,7 @@ export default function MenuExperience({ restaurant, categories, products, table
                 products={items}
                 onAdd={(p) => addProduct(p)}
                 formatPrice={fmtPrice}
+                floatImages={restaurant.brand.floatImages}
               />
             ) : catLayout === "carouselH" ? (
               <CarouselH
@@ -416,6 +417,7 @@ export default function MenuExperience({ restaurant, categories, products, table
                 currency={settings.currency}
                 formatPrice={fmtPrice}
                 T={{ addToCart: T.addToCart }}
+                floatImages={restaurant.brand.floatImages}
               />
             ) : (
             <div className={catLayout === "grid" ? "grid grid-cols-1 gap-3" : "flex flex-col gap-2"}>

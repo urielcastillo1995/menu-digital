@@ -9,9 +9,10 @@ interface Props {
   currency: string;
   formatPrice: (n: number) => string;
   T: { addToCart: string };
+  floatImages?: boolean;
 }
 
-export function CarouselH({ products, onAdd, formatPrice }: Props) {
+export function CarouselH({ products, onAdd, formatPrice, floatImages }: Props) {
   const [active, setActive] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -64,7 +65,7 @@ export function CarouselH({ products, onAdd, formatPrice }: Props) {
               }}
             >
               <div
-                className="overflow-hidden rounded-2xl shadow-md"
+                className={`overflow-hidden rounded-2xl shadow-md ${floatImages ? `img-float img-float-${(i % 6) + 1}` : ""}`}
                 style={{ height: isActive ? 160 : 120 }}
               >
                 {prod.imageUrl ? (

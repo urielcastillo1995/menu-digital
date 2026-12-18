@@ -7,11 +7,12 @@ interface Props {
   products: Product[];
   onAdd: (p: Product) => void;
   formatPrice: (n: number) => string;
+  floatImages?: boolean;
 }
 
 const VISIBLE = 2; // items shown on each side of center
 
-export function Carousel3D({ products, onAdd, formatPrice }: Props) {
+export function Carousel3D({ products, onAdd, formatPrice, floatImages }: Props) {
   const [active, setActive] = useState(0);
   const touchX = useRef<number | null>(null);
 
@@ -69,7 +70,7 @@ export function Carousel3D({ products, onAdd, formatPrice }: Props) {
               }}
             >
               <div
-                className="overflow-hidden rounded-2xl shadow-xl"
+                className={`overflow-hidden rounded-2xl shadow-xl ${floatImages ? `img-float img-float-${(i % 6) + 1}` : ""}`}
                 style={{ width: size, height: size }}
               >
                 {prod.imageUrl ? (
