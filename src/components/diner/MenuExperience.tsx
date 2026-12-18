@@ -244,12 +244,25 @@ export default function MenuExperience({ restaurant, categories, products, table
       </div>
 
       {/* Banner */}
-      <div className="relative h-40 w-full overflow-hidden bg-neutral-200">
+      <div className="relative w-full overflow-hidden bg-neutral-200" style={{ height: restaurant.brand.logoUrl ? "10rem" : "10rem" }}>
         {restaurant.brand.bannerUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={restaurant.brand.bannerUrl} alt="" className="h-full w-full object-cover" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/10" />
+
+        {/* Logo centrado en el banner */}
+        {restaurant.brand.logoUrl && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={restaurant.brand.logoUrl}
+              alt={restaurant.name}
+              className="h-20 w-20 rounded-full object-cover shadow-xl ring-2 ring-white/60"
+            />
+          </div>
+        )}
+
         <div className="absolute bottom-3 left-4 right-4 text-white">
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold drop-shadow">{restaurant.name}</h1>
