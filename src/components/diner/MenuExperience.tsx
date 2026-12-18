@@ -450,7 +450,12 @@ export default function MenuExperience({ restaurant, categories, products, table
       </div>
 
       {/* Chatbot */}
-      <Chatbot slug={slug} locale={settings.locale} enabled={caps.chatbot !== "none"} whatsapp={restaurant.socials?.whatsapp} />
+      <Chatbot
+        slug={slug}
+        locale={settings.locale}
+        enabled={caps.chatbot !== "none"}
+        whatsapp={restaurant.brand.showWhatsappFloat !== false && restaurant.socials?.whatsapp ? restaurant.socials.whatsapp : undefined}
+      />
 
       {/* Sticky cart bar */}
       {cart.count > 0 && (

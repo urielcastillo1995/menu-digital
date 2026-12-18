@@ -90,7 +90,8 @@ export interface Brand {
   productLayout?: MenuLayout; // how products are displayed
   categoryBarBg?: string;
   textColor?: string;
-  floatImages?: boolean;  // background of the category chips bar
+  floatImages?: boolean;
+  showWhatsappFloat?: boolean;  // background of the category chips bar
   description?: I18nText;
   hoursWeekly?: WeeklyHours; // structured opening hours (stored in brand jsonb)
   transfer?: { bank?: string; clabe?: string; holder?: string }; // datos para pago por transferencia

@@ -47,6 +47,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
     categoryBarBg: restaurant.brand.categoryBarBg ?? "#111111",
     textColor: restaurant.brand.textColor ?? "",
     floatImages: restaurant.brand.floatImages ?? false,
+    showWhatsappFloat: restaurant.brand.showWhatsappFloat ?? true,
   });
   const setT = (patch: Partial<typeof theme>) => { setTheme((t) => ({ ...t, ...patch })); setSaved(false); };
 
@@ -143,6 +144,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
             categoryBarBg: theme.categoryBarBg,
             textColor: theme.textColor || undefined,
             floatImages: theme.floatImages,
+            showWhatsappFloat: theme.showWhatsappFloat,
           },
         }),
       });
@@ -196,7 +198,22 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
               <Text label="Teléfono" value={form.phone} onChange={(v) => set({ phone: v })} />
               <Text label="Horario visible (ej. Lun–Dom 13–23h)" value={form.hours} onChange={(v) => set({ hours: v })} />
               <Text label="Instagram" value={form.instagram} onChange={(v) => set({ instagram: v })} />
-              <Text label="WhatsApp" value={form.whatsapp} onChange={(v) => set({ whatsapp: v })} />
+              <Text label="WhatsApp (con código de país, ej. 521XXXXXXXXXX)" value={form.whatsapp} onChange={(v) => set({ whatsapp: v })} />
+              {form.whatsapp && (
+                <div className="flex items-center justify-between rounded-xl border border-neutral-200 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-semibold text-neutral-700">💬 Botón flotante de WhatsApp</p>
+                    <p className="text-xs text-neutral-400">Mostrar botón verde en el menú del cliente</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setT({ showWhatsappFloat: !theme.showWhatsappFloat })}
+                    className={`relative h-6 w-11 rounded-full transition-colors ${theme.showWhatsappFloat ? "bg-[#25D366]" : "bg-neutral-200"}`}
+                  >
+                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${theme.showWhatsappFloat ? "translate-x-5" : "translate-x-0.5"}`} />
+                  </button>
+                </div>
+              )}
               <label className="block text-xs text-neutral-500">
                 Moneda base
                 <select value={form.baseCurrency} onChange={(e) => set({ baseCurrency: e.target.value as CurrencyCode })}
