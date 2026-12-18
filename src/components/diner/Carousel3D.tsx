@@ -47,11 +47,12 @@ export function Carousel3D({ products, onAdd, formatPrice }: Props) {
           if (Math.abs(offset) > VISIBLE) return null;
 
           const absOff = Math.abs(offset);
-          const angle = offset * 32;           // deg rotation around Y
-          const depth = 180 - absOff * 60;     // translateZ — center is closest
-          const scale = 1 - absOff * 0.18;
+          const angle = offset * 32;
+          const depth = 180 - absOff * 60;
+          const scale = offset === 0 ? 1.14 : 1 - absOff * 0.18;
+          const translateY = offset === 0 ? -10 : 0;    // zoom lift for center
           const opacity = 1 - absOff * 0.3;
-          const size = 160 - absOff * 30;      // px width/height
+          const size = offset === 0 ? 175 : 160 - absOff * 30;
 
           return (
             <div
@@ -59,7 +60,7 @@ export function Carousel3D({ products, onAdd, formatPrice }: Props) {
               onClick={() => offset !== 0 && go(offset > 0 ? 1 : -1)}
               className="absolute bottom-0 cursor-pointer transition-all duration-500"
               style={{
-                transform: `rotateY(${angle}deg) translateZ(${depth}px) scale(${scale})`,
+                transform: `rotateY(${angle}deg) translateZ(${depth}px) scale(${scale}) translateY(${translateY}px)`,
                 opacity,
                 zIndex: 10 - absOff,
                 transformStyle: "preserve-3d",
