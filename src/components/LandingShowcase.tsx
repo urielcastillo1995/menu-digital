@@ -443,21 +443,55 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
       <section className="mx-auto max-w-2xl px-5 pb-16 text-center">
         <h2 className="text-2xl font-black text-neutral-900">Un plan. Todo incluido.</h2>
         <p className="mt-1 text-neutral-500 text-sm">Sin niveles confusos ni funciones escondidas.</p>
-        <div className="mt-6 rounded-3xl border-2 p-8 bg-white" style={{ borderColor: "#E8552A" }}>
-          <div className="inline-block rounded-full px-3 py-1 text-xs font-bold text-white mb-3" style={{ background: "#E8552A" }}>MenuDigital Pro</div>
-          <p className="text-5xl font-black text-neutral-900">$599<span className="text-lg font-normal text-neutral-400">/mes</span></p>
-          <p className="text-sm text-neutral-400 mt-1">o $5,990/año (2 meses gratis)</p>
-          <div className="mt-6 grid grid-cols-2 gap-2 text-sm text-left">
-            {["Productos ilimitados", "Tipos de pedido completos", "Fidelización y puntos", "Vista de cocina", "5 idiomas", "Personalización total", "Analítica con exportación", "Soporte por chat y email"].map(f => (
-              <div key={f} className="flex items-center gap-2 text-neutral-700">
-                <span style={{ color: "#E8552A" }}>✓</span> {f}
+        <div className="mt-6 rounded-3xl border-2 bg-white text-left" style={{ borderColor: "#E8552A" }}>
+          {/* Header */}
+          <div className="rounded-t-3xl px-8 py-6 text-center" style={{ background: "#E8552A" }}>
+            <div className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white mb-2">MenuDigital Pro</div>
+            <div className="flex items-end justify-center gap-4">
+              <div>
+                <p className="text-xs text-white/70 mb-0.5">Mensual</p>
+                <p className="text-4xl font-black text-white">$350<span className="text-base font-normal text-white/70">/mes</span></p>
               </div>
-            ))}
+              <div className="text-white/40 text-2xl font-light">|</div>
+              <div>
+                <p className="text-xs text-white/70 mb-0.5">Anual</p>
+                <p className="text-4xl font-black text-white">$2,500<span className="text-base font-normal text-white/70">/año</span></p>
+                <p className="text-xs text-yellow-200 font-semibold">Ahorra $1,700 🎉</p>
+              </div>
+            </div>
           </div>
-          <Link href="/registro" className="mt-6 block rounded-full py-3 font-bold text-white" style={{ background: "#E8552A" }}>
-            Comenzar 14 días gratis →
-          </Link>
-          <p className="mt-2 text-xs text-neutral-400">Sin tarjeta requerida · Cancela cuando quieras</p>
+          {/* Features */}
+          <div className="px-8 py-6">
+            <p className="text-sm font-semibold text-neutral-500 mb-4">¿Qué incluye?</p>
+            <div className="space-y-3">
+              {[
+                ["📲", "Pedidos en la app o por WhatsApp, sin comisiones"],
+                ["🎨", "Menú personalizado con tu logo, colores y platillos"],
+                ["🖨️", "Impresión de tickets de ventas"],
+                ["📺", "Pantalla de comandas para cocina"],
+                ["💰", "Cortes de caja claros y al día"],
+                ["🔳", "Códigos QR para mesas, volantes y redes"],
+                ["🏷️", "Promociones y cupones"],
+                ["⭐", "Tarjeta de sellos para fidelizar clientes"],
+                ["👥", "Control de clientes (CRM): quién compra, cuánto y cada cuándo"],
+                ["✨", "¡Y mucho más!"],
+              ].map(([icon, text]) => (
+                <div key={text} className="flex items-start gap-3">
+                  <span className="text-lg shrink-0">{icon}</span>
+                  <span className="text-sm text-neutral-700">{text}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-5 rounded-2xl p-4" style={{ background: "#fff7f5", border: "1px solid #fde0d8" }}>
+              <p className="text-sm text-neutral-700">
+                🤝 <strong>Siempre con asesoría y soporte técnico.</strong> Cualquier duda, estamos para ayudarte.
+              </p>
+            </div>
+            <Link href="/registro" className="mt-5 block rounded-full py-3 text-center font-bold text-white" style={{ background: "#E8552A" }}>
+              Comenzar 14 días gratis →
+            </Link>
+            <p className="mt-2 text-xs text-center text-neutral-400">Sin tarjeta requerida · Cancela cuando quieras</p>
+          </div>
         </div>
       </section>
 
