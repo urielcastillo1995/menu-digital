@@ -7,9 +7,7 @@ import { PLAN_LIST } from "@/lib/plans";
 import type { PlanId } from "@/lib/types";
 
 const FEATURES: Record<PlanId, string[]> = {
-  basico: ["Hasta 30 platillos", "2 idiomas", "Código QR", "Pedidos en línea", "Soporte por email"],
-  pro: ["Platillos ilimitados", "5 idiomas", "Videos en platillos", "Chatbot IA básico", "Análisis completo", "Soporte prioritario"],
-  premium: ["Todo lo de Pro", "Múltiples sucursales", "Chatbot IA avanzado", "Dominio personalizado", "Exportar reportes", "Soporte dedicado"],
+  pro: ["Productos y categorías ilimitados", "5 idiomas", "Videos en productos", "Carrusel y arco 3D", "Fidelización completa", "Analítica con exportación", "Soporte por chat y email"],
 };
 
 export default function RegistroPage() {

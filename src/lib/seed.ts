@@ -29,7 +29,7 @@ export const DEMO_RESTAURANT: Restaurant = {
     },
   },
   baseCurrency: "MXN",
-  plan: "premium",
+  plan: "pro",
   processor: "stripe",
   address: "Av. Juárez 123, Centro, CDMX",
   phone: "+52 55 1234 5678",
@@ -208,7 +208,7 @@ export const DEMO_STAFF: StaffUser[] = [
 ];
 
 export const DEMO_SUBSCRIPTION: Subscription = {
-  restaurantId: RID, plan: "premium", period: "monthly", status: "active",
+  restaurantId: RID, plan: "pro", period: "monthly", status: "active",
   trialStart: "2026-10-01", trialEnd: "2026-10-11", nextBilling: "2026-12-01",
 };
 

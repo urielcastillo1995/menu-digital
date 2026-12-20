@@ -95,7 +95,7 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
 
   // ── New restaurant modal state ────────────────────────────────────────────
   const [showNewModal, setShowNewModal] = useState(false);
-  const [newForm, setNewForm] = useState({ name: "", slug: "", plan: "basico" as PlanId, ownerName: "", ownerEmail: "", ownerPassword: "" });
+  const [newForm, setNewForm] = useState({ name: "", slug: "", plan: "pro" as PlanId, ownerName: "", ownerEmail: "", ownerPassword: "" });
   const [newSaving, setNewSaving] = useState(false);
   const [newError, setNewError] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null); // restaurantId
@@ -109,7 +109,7 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
     const json = await res.json() as { ok?: boolean; error?: string; restaurantId?: string };
     if (!res.ok || !json.ok) { setNewError(json.error ?? "Error desconocido"); setNewSaving(false); return; }
     setShowNewModal(false);
-    setNewForm({ name: "", slug: "", plan: "basico", ownerName: "", ownerEmail: "", ownerPassword: "" });
+    setNewForm({ name: "", slug: "", plan: "pro", ownerName: "", ownerEmail: "", ownerPassword: "" });
     setNewSaving(false);
     // Reload page to show new restaurant
     window.location.reload();
@@ -190,7 +190,7 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
   const planDist = useMemo(() => PLAN_LIST.map((p) => ({
     label: p.name,
     value: localRows.filter((r) => r.sub.plan === p.id).length,
-    color: p.id === "basico" ? "#6366f1" : p.id === "pro" ? "#E8552A" : "#10b981",
+    color: p.id === "pro" ? "#E8552A" : "#10b981",
   })), [localRows]);
 
   // MRR broken down by plan (real data from subscriptions)
@@ -201,7 +201,7 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
       const planDef = planDraft[p.id];
       return acc + (row.sub.period === "annual" ? planDef.priceAnnual / 12 : planDef.priceMonthly);
     }, 0);
-    return { label: p.name, value: Math.round(planMrr), color: p.id === "basico" ? "#6366f1" : p.id === "pro" ? "#E8552A" : "#10b981" };
+    return { label: p.name, value: Math.round(planMrr), color: p.id === "pro" ? "#E8552A" : "#10b981" };
   }), [localRows, planDraft]);
 
   // Cumulative restaurant growth grouped by creation month

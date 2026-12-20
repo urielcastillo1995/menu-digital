@@ -8,7 +8,7 @@ export const LOCALES: Locale[] = ["es", "en", "fr", "de", "pt"];
 
 export type CurrencyCode = "MXN" | "USD" | "EUR" | "CAD" | "GBP" | "BRL";
 
-export type PlanId = "basico" | "pro" | "premium";
+export type PlanId = "pro";
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "limited";
 export type BillingPeriod = "monthly" | "annual";
 

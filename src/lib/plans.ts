@@ -1,27 +1,11 @@
 import type { PlanDef, PlanId } from "./types";
 
-// Tentative pricing (MXN). Annual ≈ 2 months free.
 export const PLANS: Record<PlanId, PlanDef> = {
-  basico: {
-    id: "basico",
-    name: "Básico",
-    priceMonthly: 399,
-    priceAnnual: 3990,
-    maxProducts: 30,
-    video: false,
-    languages: 2,
-    currencyConverter: false,
-    chatbot: "none",
-    analytics: "basic",
-    branches: 1,
-    customDomain: false,
-    support: "Email",
-  },
   pro: {
     id: "pro",
-    name: "Pro",
-    priceMonthly: 799,
-    priceAnnual: 7990,
+    name: "MenuDigital Pro",
+    priceMonthly: 599,
+    priceAnnual: 5990,
     maxProducts: null,
     video: true,
     languages: 5,
@@ -30,26 +14,50 @@ export const PLANS: Record<PlanId, PlanDef> = {
     analytics: "full",
     branches: 1,
     customDomain: false,
-    support: "Prioritario",
-  },
-  premium: {
-    id: "premium",
-    name: "Premium",
-    priceMonthly: 1499,
-    priceAnnual: 14990,
-    maxProducts: null,
-    video: true,
-    languages: 5,
-    currencyConverter: true,
-    chatbot: "advanced",
-    analytics: "export",
-    branches: "multi",
-    customDomain: true,
-    support: "Dedicado",
+    support: "Chat y email",
   },
 };
 
 export const PLAN_LIST = Object.values(PLANS);
+
+export const PLAN_FEATURES = {
+  menu: [
+    "Productos y categorías ilimitadas",
+    "Complementos y modificadores",
+    "Carrusel y arco 3D por categoría",
+    "Personalización visual completa (colores, tipografía, layout)",
+    "Imágenes flotantes animadas",
+    "Video en productos",
+    "Importar menú por Excel/CSV",
+  ],
+  orders: [
+    "Comer aquí (mesas QR)",
+    "Para llevar",
+    "Domicilio",
+    "Caja / punto de venta",
+    "Aviso por WhatsApp al cliente",
+    "Seguimiento de pedido en tiempo real",
+  ],
+  loyalty: [
+    "Sistema de puntos",
+    "Tarjeta de sellos digital",
+    "Cupones de descuento",
+    "Niveles VIP (bronce, plata, oro)",
+    "Promo de cumpleaños automática",
+  ],
+  management: [
+    "Analítica completa con exportación",
+    "Gestión de personal y roles",
+    "Gestión de mesas",
+    "Múltiples métodos de pago",
+    "Menú en 5 idiomas",
+    "Panel de administración completo",
+  ],
+};
+
+export const TRIAL_DAYS = 14;
+
+export const PLAN_LIST_ORDERED = PLAN_LIST;
 
 /** Capabilities gated by a restaurant's plan. */
 export function planCaps(plan: PlanId) {
