@@ -49,6 +49,7 @@ export default function MenuExperience({ restaurant, categories, products, table
   const [search, setSearch] = useState("");
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
   const [activeCat, setActiveCat] = useState<string | null>(null);
+  const [scrollActiveCat, setScrollActiveCat] = useState<string | null>(null);
   const [showFavs, setShowFavs] = useState(false);
   const [rates, setRates] = useState<Record<CurrencyCode, number>>(FALLBACK_RATES_FROM_MXN);
   const [openNow, setOpenNow] = useState<boolean | null>(null);
@@ -68,6 +69,17 @@ export default function MenuExperience({ restaurant, categories, products, table
     const onScroll = () => {
       const bannerH = bannerRef.current?.offsetHeight ?? 100;
       setScrolled(window.scrollY > bannerH - 20);
+
+      // Auto-highlight category based on scroll position (only when no manual filter)
+      const sections = document.querySelectorAll<HTMLElement>("section[data-catid]");
+      const offset = 120; // approx sticky bar height
+      let current: string | null = null;
+      sections.forEach((sec) => {
+        if (sec.getBoundingClientRect().top <= offset) {
+          current = sec.dataset.catid ?? null;
+        }
+      });
+      setScrollActiveCat(current);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -357,35 +369,40 @@ export default function MenuExperience({ restaurant, categories, products, table
             type="button"
             onClick={() => { setActiveCat(null); setShowFavs(false); }}
             className="whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-colors"
-            style={!activeCat && !showFavs
+            style={!activeCat && !showFavs && !scrollActiveCat
               ? { background: "var(--brand)", color: "var(--brand-fg)" }
               : { background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}
           >
             {T.allFilters.toUpperCase()}
           </button>
-          <button
-            type="button"
-            onClick={() => { setShowFavs((v) => !v); setActiveCat(null); }}
-            className="whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-colors"
-            style={showFavs
-              ? { background: "var(--brand)", color: "var(--brand-fg)" }
-              : { background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}
-          >
-            ♥ {T.favorites.toUpperCase()}{settings.favorites.length > 0 ? ` (${settings.favorites.length})` : ""}
-          </button>
-          {categories.filter((c) => visibleCatIds.has(c.id)).map((c) => (
+          {settings.favorites.length > 0 && (
             <button
-              key={c.id}
               type="button"
-              onClick={() => { setActiveCat(c.id === activeCat ? null : c.id); setShowFavs(false); }}
+              onClick={() => { setShowFavs((v) => !v); setActiveCat(null); }}
               className="whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-colors"
-              style={activeCat === c.id
+              style={showFavs
                 ? { background: "var(--brand)", color: "var(--brand-fg)" }
                 : { background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}
             >
-              {t(c.name, settings.locale).toUpperCase()}
+              ♥ {T.favorites.toUpperCase()} ({settings.favorites.length})
             </button>
-          ))}
+          )}
+          {categories.filter((c) => visibleCatIds.has(c.id)).map((c) => {
+            const isActive = activeCat === c.id || (!activeCat && !showFavs && scrollActiveCat === c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => { setActiveCat(c.id === activeCat ? null : c.id); setShowFavs(false); }}
+                className="whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-colors"
+                style={isActive
+                  ? { background: "var(--brand)", color: "var(--brand-fg)" }
+                  : { background: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}
+              >
+                {t(c.name, settings.locale).toUpperCase()}
+              </button>
+            );
+          })}
         </div>
 
         {/* diet filters */}
@@ -461,7 +478,7 @@ export default function MenuExperience({ restaurant, categories, products, table
           };
 
           return (
-          <section key={cat.id}>
+          <section key={cat.id} data-catid={cat.id}>
             <h2 className="mb-2 px-1 text-sm font-bold uppercase tracking-wide" style={{ color: "var(--menu-text, #737373)", opacity: 0.7 }}>
               {t(cat.name, settings.locale)}
             </h2>
