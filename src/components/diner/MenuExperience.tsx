@@ -258,7 +258,7 @@ export default function MenuExperience({ restaurant, categories, products, table
       {/* Collapsed sticky header — visible after scrolling past banner */}
       {scrolled && (
         <div
-          className="fixed left-0 right-0 z-25 mx-auto max-w-md"
+          className="fixed left-0 right-0 z-30 mx-auto max-w-md"
           style={{ top: "33px" }}
         >
           <div
