@@ -85,6 +85,19 @@ export default function MenuExperience({ restaurant, categories, products, table
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Scroll the active category tab into view when it changes automatically.
+  useEffect(() => {
+    const bar = document.getElementById("cat-bar");
+    if (!bar) return;
+    const effectiveCat = activeCat ?? scrollActiveCat;
+    if (!effectiveCat) {
+      bar.scrollTo({ left: 0, behavior: "smooth" });
+      return;
+    }
+    const btn = bar.querySelector<HTMLElement>(`[data-tabcat="${effectiveCat}"]`);
+    if (btn) btn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+  }, [scrollActiveCat, activeCat]);
+
   // Compute open/closed on the client to avoid hydration mismatch.
   useEffect(() => {
     const update = () => {
@@ -364,7 +377,7 @@ export default function MenuExperience({ restaurant, categories, products, table
         )}
 
         {/* Row 2: category chips — dark bar */}
-        <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 py-2.5" style={{ background: "var(--cat-bar-bg, #111)" }}>
+        <div id="cat-bar" className="no-scrollbar flex gap-2 overflow-x-auto px-3 py-2.5" style={{ background: "var(--cat-bar-bg, #111)" }}>
           <button
             type="button"
             onClick={() => { setActiveCat(null); setShowFavs(false); }}
@@ -392,6 +405,7 @@ export default function MenuExperience({ restaurant, categories, products, table
             return (
               <button
                 key={c.id}
+                data-tabcat={c.id}
                 type="button"
                 onClick={() => { setActiveCat(c.id === activeCat ? null : c.id); setShowFavs(false); }}
                 className="whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide transition-colors"
