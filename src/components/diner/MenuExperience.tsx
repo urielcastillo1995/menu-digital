@@ -54,12 +54,23 @@ export default function MenuExperience({ restaurant, categories, products, table
   const [openNow, setOpenNow] = useState<boolean | null>(null);
   const [nextOpen, setNextOpen] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null); // client time for category schedules
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
 
   // Re-evaluate category schedules on the client (avoids SSR/timezone mismatch).
   useEffect(() => {
     setNow(new Date());
     const iv = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(iv);
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const bannerH = bannerRef.current?.offsetHeight ?? 100;
+      setScrolled(window.scrollY > bannerH - 20);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   // Compute open/closed on the client to avoid hydration mismatch.
@@ -205,17 +216,6 @@ export default function MenuExperience({ restaurant, categories, products, table
   }
 
   const layout = restaurant.brand.productLayout ?? "grid";
-
-  const bannerRef = useRef<HTMLDivElement>(null);
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => {
-      const bannerH = bannerRef.current?.offsetHeight ?? 100;
-      setScrolled(window.scrollY > bannerH - 20);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   return (
     <div className="mx-auto min-h-screen max-w-md pb-28" style={{ background: "var(--menu-bg)", fontFamily: "var(--menu-font)" }}>
