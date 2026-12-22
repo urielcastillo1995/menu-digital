@@ -28,7 +28,7 @@ export async function createSubscriptionPreference(opts: {
   email?: string;
 }): Promise<string | null> {
   if (!flags.mercadopago) return null;
-  const p = PLANS[opts.plan];
+  const p = PLANS[opts.plan as keyof typeof PLANS] ?? PLANS["pro"];
   const amount = opts.period === "monthly" ? p.priceMonthly : p.priceAnnual;
   const base = env.appUrl;
 

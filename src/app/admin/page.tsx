@@ -22,7 +22,7 @@ export default async function AdminDashboard() {
   const avgTicket = orders.length ? revenue / orders.length : 0;
   const activeOrders = orders.filter((o) => o.status === "received" || o.status === "preparing").length;
   const soldOut = products.filter((p) => !p.available).length;
-  const plan = PLANS[subscription.plan];
+  const plan = PLANS[subscription.plan as keyof typeof PLANS] ?? PLANS["pro"];
 
   const kpis = [
     { label: "Pedidos", value: orders.length, icon: "🧾" },

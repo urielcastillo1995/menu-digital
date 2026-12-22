@@ -13,7 +13,7 @@ export default async function MenuPage() {
     getCategories(restaurant.id),
     getProducts(restaurant.id),
   ]);
-  const plan = PLANS[restaurant.plan];
+  const plan = PLANS[restaurant.plan as keyof typeof PLANS] ?? PLANS["pro"];
 
   return (
     <AdminShell role={session.role} permissions={session.permissions} name={session.name} restaurantName={restaurant.name} slug={restaurant.slug} active="/admin/menu">
