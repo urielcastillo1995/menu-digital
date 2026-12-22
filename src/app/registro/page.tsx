@@ -81,48 +81,35 @@ export default function RegistroPage() {
               </div>
             </div>
 
-            {/* Cards de planes */}
-            <div className="grid gap-4 sm:grid-cols-3">
-              {PLAN_LIST.map((p) => {
-                const prc = period === "annual" ? p.priceAnnual : p.priceMonthly;
-                const isSelected = plan === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    onClick={() => setPlan(p.id as PlanId)}
-                    className={`rounded-3xl border-2 p-5 text-left transition ${isSelected ? "border-orange-500 bg-white shadow-lg" : "border-transparent bg-white/60 hover:bg-white"}`}
-                  >
-                    {p.id === "pro" && (
-                      <span className="mb-2 inline-block rounded-full bg-orange-500 px-2.5 py-0.5 text-[11px] font-bold text-white">MÁS POPULAR</span>
-                    )}
-                    <div className="text-lg font-black text-neutral-800">{p.name}</div>
-                    <div className="mt-1 text-2xl font-black text-orange-500">
-                      ${prc.toLocaleString()}
-                      <span className="text-sm font-normal text-neutral-400">/{period === "annual" ? "año" : "mes"}</span>
-                    </div>
-                    <ul className="mt-3 space-y-1.5">
-                      {FEATURES[p.id as PlanId].map((f) => (
-                        <li key={f} className="flex items-start gap-1.5 text-sm text-neutral-600">
-                          <span className="mt-0.5 text-orange-400">✓</span> {f}
-                        </li>
-                      ))}
-                    </ul>
-                    <div className={`mt-4 rounded-full py-2 text-center text-sm font-bold transition ${isSelected ? "bg-orange-500 text-white" : "bg-orange-50 text-orange-500"}`}>
-                      {isSelected ? "✓ Seleccionado" : "Elegir"}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-8 text-center">
-              <button
-                onClick={() => setStep("datos")}
-                className="rounded-full bg-orange-500 px-8 py-3 text-base font-bold text-white shadow-lg hover:bg-orange-600 transition"
-              >
-                Continuar con {selectedPlan.name} — {priceLabel} →
-              </button>
-              <p className="mt-3 text-xs text-neutral-400">Puedes cancelar en cualquier momento. Sin permanencia.</p>
+            {/* Plan card centrado */}
+            <div className="flex justify-center">
+              <div className="w-full max-w-sm rounded-3xl border-2 border-orange-500 bg-white p-7 shadow-xl">
+                <span className="mb-3 inline-block rounded-full bg-orange-500 px-3 py-0.5 text-[11px] font-bold text-white tracking-wide">TODO INCLUIDO</span>
+                <div className="text-2xl font-black text-neutral-800">{selectedPlan.name}</div>
+                <div className="mt-2 flex items-end gap-1">
+                  <span className="text-4xl font-black text-orange-500">${price.toLocaleString()}</span>
+                  <span className="mb-1 text-sm text-neutral-400">/{period === "annual" ? "año" : "mes"}</span>
+                </div>
+                {period === "annual" && (
+                  <p className="mt-1 text-xs text-emerald-600 font-semibold">🎉 Ahorras $1,700 vs pago mensual</p>
+                )}
+                <hr className="my-4 border-neutral-100" />
+                <ul className="space-y-2.5">
+                  {FEATURES["pro"].map((f) => (
+                    <li key={f} className="flex items-center gap-2 text-sm text-neutral-700">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-500 text-xs">✓</span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  onClick={() => setStep("datos")}
+                  className="mt-6 w-full rounded-full bg-orange-500 py-3 text-sm font-bold text-white shadow-md hover:bg-orange-600 transition"
+                >
+                  Comenzar 14 días gratis →
+                </button>
+                <p className="mt-2 text-center text-xs text-neutral-400">Sin tarjeta de crédito · Cancela cuando quieras</p>
+              </div>
             </div>
           </>
         ) : (
