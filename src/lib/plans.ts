@@ -60,8 +60,8 @@ export const TRIAL_DAYS = 14;
 export const PLAN_LIST_ORDERED = PLAN_LIST;
 
 /** Capabilities gated by a restaurant's plan. */
-export function planCaps(plan: PlanId) {
-  const p = PLANS[plan];
+export function planCaps(plan: string) {
+  const p = PLANS[plan as PlanId] ?? PLANS["pro"];
   return {
     video: p.video,
     maxLanguages: p.languages,
