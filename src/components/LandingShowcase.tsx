@@ -367,7 +367,7 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
         <span className="text-lg font-black tracking-tight">🍽️ MenuDigital</span>
         <nav className="flex items-center gap-3 text-sm">
-          <Link href="/admin" className="text-neutral-600 hover:text-neutral-900">Panel</Link>
+          <Link href="/admin/login" className="text-neutral-600 hover:text-neutral-900">Panel</Link>
           {demoSlug && (
             <Link href={`/r/${demoSlug}`} className="rounded-full px-4 py-1.5 font-semibold text-white" style={{ background: "#E8552A" }}>
               Ver demo →
