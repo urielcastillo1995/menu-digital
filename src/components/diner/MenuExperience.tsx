@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type {
   Category, CurrencyCode, Product, Restaurant,
@@ -206,6 +206,17 @@ export default function MenuExperience({ restaurant, categories, products, table
 
   const layout = restaurant.brand.productLayout ?? "grid";
 
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => {
+      const bannerH = bannerRef.current?.offsetHeight ?? 100;
+      setScrolled(window.scrollY > bannerH - 20);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
     <div className="mx-auto min-h-screen max-w-md pb-28" style={{ background: "var(--menu-bg)", fontFamily: "var(--menu-font)" }}>
       {/* Utility controls — very top, sticky */}
@@ -244,30 +255,66 @@ export default function MenuExperience({ restaurant, categories, products, table
         >◐</button>
       </div>
 
-      {/* Banner */}
-      <div className="relative w-full overflow-hidden bg-neutral-200" style={{ height: restaurant.brand.logoUrl ? "10rem" : "10rem" }}>
+      {/* Collapsed sticky header — visible after scrolling past banner */}
+      {scrolled && (
+        <div
+          className="fixed left-0 right-0 z-25 mx-auto max-w-md"
+          style={{ top: "33px" }}
+        >
+          <div
+            className="flex items-center gap-3 px-4 py-2.5"
+            style={{
+              background: restaurant.brand.bannerUrl
+                ? `linear-gradient(rgba(0,0,0,0.65),rgba(0,0,0,0.65)), url(${restaurant.brand.bannerUrl}) center/cover`
+                : "rgba(0,0,0,0.85)",
+              backdropFilter: "blur(12px)",
+            }}
+          >
+            {restaurant.brand.logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={restaurant.brand.logoUrl}
+                alt={restaurant.name}
+                className="h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-white/60"
+              />
+            )}
+            <h1 className="flex-1 truncate text-sm font-bold text-white drop-shadow">{restaurant.name}</h1>
+            {openNow !== null && (
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${openNow ? "bg-emerald-500" : "bg-neutral-600"} text-white`}>
+                {openNow ? "● Abierto" : "● Cerrado"}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Banner — large hero */}
+      <div ref={bannerRef} className="relative w-full overflow-hidden bg-neutral-200" style={{ height: "13rem" }}>
         {restaurant.brand.bannerUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={restaurant.brand.bannerUrl} alt="" className="h-full w-full object-cover" />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/10" />
 
+        {/* Centered logo */}
+        {restaurant.brand.logoUrl && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={restaurant.brand.logoUrl}
+              alt={restaurant.name}
+              className="h-20 w-20 rounded-full object-cover shadow-2xl ring-4 ring-white/80"
+            />
+          </div>
+        )}
+
         <div className="absolute bottom-3 left-4 right-4 text-white">
           <div className="flex items-end gap-3">
-            {/* Logo pequeño junto al nombre */}
-            {restaurant.brand.logoUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={restaurant.brand.logoUrl}
-                alt={restaurant.name}
-                className="h-11 w-11 shrink-0 rounded-full object-cover shadow-lg ring-2 ring-white/70"
-              />
-            )}
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold drop-shadow truncate">{restaurant.name}</h1>
                 {openNow !== null && (
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${openNow ? "bg-emerald-500" : "bg-neutral-600"}`}>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${openNow ? "bg-emerald-500" : "bg-neutral-600"} text-white`}>
                     {openNow ? "● Abierto" : "● Cerrado"}
                   </span>
                 )}
@@ -294,7 +341,7 @@ export default function MenuExperience({ restaurant, categories, products, table
       )}
 
       {/* Settings bar */}
-      <div className="sticky top-[33px] z-20">
+      <div className={`sticky z-20 ${scrolled ? "top-[73px]" : "top-[33px]"}`}>
         {/* Row 1: mesa label (if any) */}
         {table && (
           <div className="flex items-center border-b bg-white/95 px-3 py-1 backdrop-blur">
