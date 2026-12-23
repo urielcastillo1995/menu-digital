@@ -257,11 +257,16 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
     setLoading(null);
   }
 
+  function phoneDigits(phone: string): string {
+    let digits = phone.replace(/\D/g, "");
+    if (digits.length === 10) digits = "52" + digits;
+    return digits;
+  }
+
   function waLink(row: RestaurantRow): string | null {
     const phone = row.restaurant.phone;
     if (!phone) return null;
-    let digits = phone.replace(/\D/g, "");
-    if (digits.length === 10) digits = "52" + digits;
+    const digits = phoneDigits(phone);
     const days = daysToExpiry(row.sub);
     const expiryDate = row.sub.nextBilling
       ? new Date(row.sub.nextBilling).toLocaleDateString("es-MX")
@@ -277,6 +282,22 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
     } else {
       msg = `🔔 Hola ${name}, tu suscripción de *${rest}* vence en *${days} días* (${expiryDate}).\n\nPara mantener tu menú activo, renueva tu plan:\n${appUrl}\n\n— Equipo Salur`;
     }
+    return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+  }
+
+  function waPaymentReminder(row: RestaurantRow): string | null {
+    const phone = row.restaurant.phone;
+    if (!phone) return null;
+    const digits = phoneDigits(phone);
+    const name = row.ownerName ?? "Propietario";
+    const rest = row.restaurant.name;
+    const nextBilling = row.sub.nextBilling
+      ? new Date(row.sub.nextBilling).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })
+      : null;
+    const period = row.sub.period === "annual" ? "anual ($2,500)" : "mensual ($350)";
+    const msg = nextBilling
+      ? `💳 Hola ${name}, te recordamos que el próximo pago de tu Menú Digital *${rest}* (plan ${period}) está programado para el *${nextBilling}*.\n\nSi tienes alguna duda o quieres cambiar tu método de pago, estamos para ayudarte.\n\n— Equipo Salur`
+      : `💳 Hola ${name}, te recordamos que tu suscripción de Menú Digital *${rest}* (plan ${period}) está próxima a renovarse.\n\nCualquier duda, aquí estamos.\n\n— Equipo Salur`;
     return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
   }
 
@@ -841,13 +862,26 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
                               const link = waLink(row);
                               return link
                                 ? <a href={link} target="_blank" rel="noopener noreferrer"
-                                    title={`WhatsApp a ${row.restaurant.phone}`}
+                                    title="WhatsApp — aviso de vencimiento"
                                     className="rounded-lg bg-green-50 px-2 py-1 text-xs font-semibold text-green-700 hover:bg-green-100 transition">
-                                    📲 WA
+                                    📲 Vence
                                   </a>
                                 : <span title="Sin teléfono registrado"
                                     className="rounded-lg bg-neutral-100 px-2 py-1 text-xs font-semibold text-neutral-400 cursor-not-allowed">
-                                    📲 WA
+                                    📲 Vence
+                                  </span>;
+                            })()}
+                            {(() => {
+                              const link = waPaymentReminder(row);
+                              return link
+                                ? <a href={link} target="_blank" rel="noopener noreferrer"
+                                    title="WhatsApp — recordatorio de próximo pago"
+                                    className="rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition">
+                                    💳 Cobro
+                                  </a>
+                                : <span title="Sin teléfono registrado"
+                                    className="rounded-lg bg-neutral-100 px-2 py-1 text-xs font-semibold text-neutral-400 cursor-not-allowed">
+                                    💳 Cobro
                                   </span>;
                             })()}
                             {!row.restaurant.active && (
