@@ -38,7 +38,7 @@ export default async function SuperAdminPage() {
       subsMap.set(s.restaurant_id, {
         restaurantId: s.restaurant_id, plan: s.plan, period: s.period,
         status: s.status, trialStart: s.trial_start, trialEnd: s.trial_end,
-        nextBilling: s.next_billing,
+        nextBilling: s.next_billing, adminNotes: s.admin_notes ?? undefined,
       });
     }
     for (const r of datesRes.data ?? []) {
