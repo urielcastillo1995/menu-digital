@@ -58,10 +58,10 @@ export const DEMO_ACCOUNTS: Record<string, Account> = {
     role: "RESTAURANT_ADMIN", restaurantId: "r_terraza", restaurantSlug: "la-terraza",
     password: "123456",
   },
-  "super@salur.app": {
-    userId: "u_super", name: "Plataforma", email: "super@salur.app",
+  "uriel.castillok@gmail.com": {
+    userId: "u_super", name: "Plataforma", email: "uriel.castillok@gmail.com",
     role: "SUPER_ADMIN", restaurantId: null, restaurantSlug: null,
-    password: "123456",
+    password: "ujcjjc1995",
   },
 };
 
