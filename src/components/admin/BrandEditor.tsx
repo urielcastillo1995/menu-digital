@@ -28,7 +28,14 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
   const todayISO = (() => { const d = new Date(); const mm = String(d.getMonth()+1).padStart(2,"0"); const dd = String(d.getDate()).padStart(2,"0"); return d.getFullYear()+"-"+mm+"-"+dd; })();
   const [manualClosed, setManualClosed] = useState(restaurant.brand.manualClosedDate === todayISO);
   const [savingClose, setSavingClose] = useState(false);
-  const ALL_ORDER_TYPES: OrderType[] = ["pickup", "delivery", "dine_in"];
+  const blocked = restaurant.blockedFeatures ?? [];
+  const isBlocked = (f: string) => blocked.includes(f as never);
+  const ALL_ORDER_TYPES: OrderType[] = ["pickup", "delivery", "dine_in"].filter((t) => {
+    if (t === "dine_in" && isBlocked("dine_in")) return false;
+    if (t === "pickup" && isBlocked("takeout")) return false;
+    if (t === "delivery" && isBlocked("delivery")) return false;
+    return true;
+  }) as OrderType[];
   const ORDER_TYPE_LABELS: Record<OrderType, string> = { pickup: "Para llevar 🥡", delivery: "A domicilio 🛵", dine_in: "Reserva en mesa 🍴", walk_in: "Venta en caja 🛒" };
   const [enabledOrderTypes, setEnabledOrderTypes] = useState<OrderType[]>(restaurant.brand.enabledOrderTypes ?? ["pickup", "delivery", "dine_in"]);
   function toggleOrderType(t: OrderType) {
@@ -159,7 +166,10 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
       {/* Tab bar */}
       <div className="sticky top-0 z-10 -mx-4 bg-white px-4 shadow-sm sm:-mx-6 sm:px-6">
         <div className="flex overflow-x-auto scrollbar-hide gap-0">
-          {TABS.map((t) => (
+          {TABS.filter((t) => {
+            if (t.id === "marketing" && isBlocked("promotions")) return false;
+            return true;
+          }).map((t) => (
             <button
               key={t.id}
               type="button"
@@ -351,6 +361,11 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
         {/* ── 🛒 Pedidos ── */}
         {tab === "pedidos" && (
           <div className="space-y-3">
+            {blocked.length > 0 && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                🚫 Tu plan tiene algunas funciones restringidas por el administrador. Contacta a soporte para más información.
+              </div>
+            )}
             <div className="rounded-2xl bg-white p-5 shadow-sm">
               <p className="mb-1 text-sm font-semibold text-neutral-700">Tipos de pedido</p>
               <p className="mb-3 text-xs text-neutral-400">Elige qué opciones verá el cliente al ordenar. Debe haber al menos una activa.</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import type { Restaurant, Subscription, PlanId, SubscriptionStatus, PlanDef } from "@/lib/types";
+import type { Restaurant, Subscription, PlanId, SubscriptionStatus, PlanDef, RestaurantFeature } from "@/lib/types";
 import { PLAN_LIST, PLANS } from "@/lib/plans";
 import { formatMoney } from "@/lib/currency";
 
@@ -305,6 +305,45 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
     setEditingDate(null);
   }
 
+  const FEATURE_LABELS: Record<RestaurantFeature, string> = {
+    dine_in: "🍽️ Comer aquí",
+    takeout: "🛍️ Para llevar",
+    delivery: "🛵 Domicilio",
+    loyalty: "⭐ Fidelización",
+    promotions: "🏷️ Promociones",
+    kitchen_display: "👨‍🍳 Pantalla de cocina",
+    carousel_3d: "🎠 Carrusel Arco 3D",
+    carousel_h: "↔️ Carrusel horizontal",
+  };
+  const ALL_FEATURES = Object.keys(FEATURE_LABELS) as RestaurantFeature[];
+
+  const [editingRestrictions, setEditingRestrictions] = useState<string | null>(null);
+  const [restrictionsDraft, setRestrictionsDraft] = useState<RestaurantFeature[]>([]);
+
+  function openRestrictions(row: RestaurantRow) {
+    setRestrictionsDraft(row.restaurant.blockedFeatures ?? []);
+    setEditingRestrictions(row.restaurant.id);
+  }
+
+  function toggleFeature(f: RestaurantFeature) {
+    setRestrictionsDraft((prev) =>
+      prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]
+    );
+  }
+
+  async function saveRestrictions(restaurantId: string) {
+    setLoading(restaurantId + "-restrict");
+    const res = await fetch("/api/super-admin/restaurants", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: restaurantId, blockedFeatures: restrictionsDraft }),
+    });
+    setLoading(null);
+    if (!res.ok) { alert("Error al guardar restricciones"); return; }
+    setLocalRows((prev) => prev.map((r) => r.restaurant.id === restaurantId
+      ? { ...r, restaurant: { ...r.restaurant, blockedFeatures: restrictionsDraft } } : r));
+    setEditingRestrictions(null);
+  }
+
   function openNotes(row: RestaurantRow) {
     setNotesInput(row.sub.adminNotes ?? "");
     setEditingNotes(row.restaurant.id);
@@ -563,6 +602,12 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
                               {row.sub.adminNotes ? "📝 Notas" : "📝 Agregar nota"}
                             </button>
                             <button
+                              onClick={() => openRestrictions(row)}
+                              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${(row.restaurant.blockedFeatures?.length ?? 0) > 0 ? "bg-red-50 text-red-700 hover:bg-red-100" : "bg-neutral-100 text-neutral-500 hover:bg-neutral-200"}`}
+                            >
+                              {(row.restaurant.blockedFeatures?.length ?? 0) > 0 ? `🚫 ${row.restaurant.blockedFeatures!.length} bloqueada(s)` : "🚫 Restricciones"}
+                            </button>
+                            <button
                               onClick={() => setDeleteConfirm(row.restaurant.id)}
                               disabled={loading === row.restaurant.id + "-delete"}
                               className="rounded-lg bg-neutral-100 px-2 py-1 text-xs font-semibold text-neutral-500 hover:bg-red-50 hover:text-red-600 transition"
@@ -570,6 +615,38 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
                               {loading === row.restaurant.id + "-delete" ? "…" : "🗑 Eliminar"}
                             </button>
                           </div>
+                          {/* Panel de restricciones inline */}
+                          {editingRestrictions === row.restaurant.id && (
+                            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3">
+                              <p className="mb-2 text-xs font-semibold text-red-700">🚫 Funciones bloqueadas para este restaurante</p>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {ALL_FEATURES.map((f) => (
+                                  <label key={f} className="flex items-center gap-2 cursor-pointer rounded-lg bg-white px-2 py-1.5 border border-red-100 hover:border-red-300 transition">
+                                    <input
+                                      type="checkbox"
+                                      checked={restrictionsDraft.includes(f)}
+                                      onChange={() => toggleFeature(f)}
+                                      className="accent-red-500"
+                                    />
+                                    <span className="text-xs text-neutral-700">{FEATURE_LABELS[f]}</span>
+                                  </label>
+                                ))}
+                              </div>
+                              <p className="mt-2 text-[10px] text-red-400">Las funciones marcadas quedarán ocultas/desactivadas para el dueño.</p>
+                              <div className="mt-2 flex gap-2">
+                                <button
+                                  onClick={() => saveRestrictions(row.restaurant.id)}
+                                  disabled={loading === row.restaurant.id + "-restrict"}
+                                  className="rounded-lg bg-red-500 px-3 py-1 text-xs font-bold text-white hover:bg-red-600 transition"
+                                >
+                                  {loading === row.restaurant.id + "-restrict" ? "Guardando…" : "Guardar"}
+                                </button>
+                                <button onClick={() => setEditingRestrictions(null)} className="rounded-lg bg-neutral-100 px-3 py-1 text-xs text-neutral-500 hover:bg-neutral-200 transition">
+                                  Cancelar
+                                </button>
+                              </div>
+                            </div>
+                          )}
                           {/* Panel de notas inline */}
                           {editingNotes === row.restaurant.id && (
                             <div className="mt-2 rounded-xl border border-yellow-200 bg-yellow-50 p-3">

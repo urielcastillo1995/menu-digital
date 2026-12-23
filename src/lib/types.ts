@@ -142,7 +142,19 @@ export interface Restaurant {
   mpConfigured?: boolean;
   /** True when the owner has saved a Stripe secret key (server-only). */
   stripeConfigured?: boolean;
+  /** Features blocked by super-admin for this restaurant */
+  blockedFeatures?: RestaurantFeature[];
 }
+
+export type RestaurantFeature =
+  | "dine_in"
+  | "takeout"
+  | "delivery"
+  | "loyalty"
+  | "promotions"
+  | "kitchen_display"
+  | "carousel_3d"
+  | "carousel_h";
 
 export type CategoryLayout = "grid" | "list" | "carousel3d" | "carouselH";
 

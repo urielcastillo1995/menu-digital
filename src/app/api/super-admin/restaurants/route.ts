@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
 // PATCH — suspend/reactivate/update restaurant
 export async function PATCH(req: NextRequest) {
   if (!await auth()) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { id, active, name, phone } = await req.json();
+  const { id, active, name, phone, blockedFeatures } = await req.json();
 
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
@@ -69,6 +69,7 @@ export async function PATCH(req: NextRequest) {
     if (active !== undefined) patch.active = active;
     if (name !== undefined) patch.name = name;
     if (phone !== undefined) patch.phone = phone;
+    if (blockedFeatures !== undefined) patch.blocked_features = blockedFeatures;
     await admin.from("restaurants").update(patch).eq("id", id);
   }
   return NextResponse.json({ ok: true });

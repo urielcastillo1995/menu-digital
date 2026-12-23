@@ -98,6 +98,7 @@ function mapRestaurant(r: any): Restaurant {
     deliveryFee: r.delivery_fee ?? 0, deliveryEtaMin: r.delivery_eta_min, active: r.active ?? true,
     mpConfigured: Boolean(r.mp_access_token),
     stripeConfigured: Boolean(r.stripe_secret_key),
+    blockedFeatures: r.blocked_features ?? [],
   };
 }
 function mapCategory(c: any): Category {
