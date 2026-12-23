@@ -284,6 +284,7 @@ export interface Subscription {
   trialStart?: string;
   trialEnd?: string;
   nextBilling?: string;
+  adminNotes?: string;
 }
 
 export interface AnalyticsEvent {

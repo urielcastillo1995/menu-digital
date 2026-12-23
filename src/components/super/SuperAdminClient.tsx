@@ -282,6 +282,8 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
 
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [dateInput, setDateInput] = useState("");
+  const [editingNotes, setEditingNotes] = useState<string | null>(null);
+  const [notesInput, setNotesInput] = useState("");
 
   function openDateEditor(row: RestaurantRow) {
     const current = row.sub.nextBilling ?? row.sub.trialEnd ?? new Date().toISOString().slice(0, 10);
@@ -301,6 +303,24 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
     setLocalRows((prev) => prev.map((r) => r.restaurant.id === restaurantId
       ? { ...r, sub: { ...r.sub, nextBilling: dateInput, status: "active" as SubscriptionStatus } } : r));
     setEditingDate(null);
+  }
+
+  function openNotes(row: RestaurantRow) {
+    setNotesInput(row.sub.adminNotes ?? "");
+    setEditingNotes(row.restaurant.id);
+  }
+
+  async function saveNotes(restaurantId: string) {
+    setLoading(restaurantId + "-notes");
+    const res = await fetch("/api/super-admin/subscriptions", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ restaurantId, adminNotes: notesInput }),
+    });
+    setLoading(null);
+    if (!res.ok) { alert("Error al guardar notas"); return; }
+    setLocalRows((prev) => prev.map((r) => r.restaurant.id === restaurantId
+      ? { ...r, sub: { ...r.sub, adminNotes: notesInput } } : r));
+    setEditingNotes(null);
   }
 
   async function extendSub(row: RestaurantRow, days: number) {
@@ -537,6 +557,12 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
                               {loading === row.restaurant.id + "-extend" ? "…" : "+30 días"}
                             </button>
                             <button
+                              onClick={() => openNotes(row)}
+                              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${row.sub.adminNotes ? "bg-yellow-50 text-yellow-700 hover:bg-yellow-100" : "bg-neutral-100 text-neutral-500 hover:bg-neutral-200"}`}
+                            >
+                              {row.sub.adminNotes ? "📝 Notas" : "📝 Agregar nota"}
+                            </button>
+                            <button
                               onClick={() => setDeleteConfirm(row.restaurant.id)}
                               disabled={loading === row.restaurant.id + "-delete"}
                               className="rounded-lg bg-neutral-100 px-2 py-1 text-xs font-semibold text-neutral-500 hover:bg-red-50 hover:text-red-600 transition"
@@ -544,6 +570,31 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
                               {loading === row.restaurant.id + "-delete" ? "…" : "🗑 Eliminar"}
                             </button>
                           </div>
+                          {/* Panel de notas inline */}
+                          {editingNotes === row.restaurant.id && (
+                            <div className="mt-2 rounded-xl border border-yellow-200 bg-yellow-50 p-3">
+                              <p className="mb-1 text-xs font-semibold text-yellow-700">📝 Nota interna (solo visible para ti)</p>
+                              <textarea
+                                value={notesInput}
+                                onChange={(e) => setNotesInput(e.target.value)}
+                                rows={3}
+                                placeholder="Ej: Pagó el 15 dic por transferencia BBVA. Próximo cobro: 15 ene."
+                                className="w-full rounded-lg border border-yellow-200 bg-white px-3 py-2 text-xs outline-none focus:border-yellow-400 resize-none"
+                              />
+                              <div className="mt-2 flex gap-2">
+                                <button
+                                  onClick={() => saveNotes(row.restaurant.id)}
+                                  disabled={loading === row.restaurant.id + "-notes"}
+                                  className="rounded-lg bg-yellow-500 px-3 py-1 text-xs font-bold text-white hover:bg-yellow-600 transition"
+                                >
+                                  {loading === row.restaurant.id + "-notes" ? "Guardando…" : "Guardar"}
+                                </button>
+                                <button onClick={() => setEditingNotes(null)} className="rounded-lg bg-neutral-100 px-3 py-1 text-xs text-neutral-500 hover:bg-neutral-200 transition">
+                                  Cancelar
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );

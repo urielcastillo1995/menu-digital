@@ -169,7 +169,7 @@ export async function getSubscription(restaurantId: string): Promise<Subscriptio
       return {
         restaurantId: data.restaurant_id, plan: data.plan, period: data.period,
         status: data.status, trialStart: data.trial_start, trialEnd: data.trial_end,
-        nextBilling: data.next_billing,
+        nextBilling: data.next_billing, adminNotes: data.admin_notes ?? undefined,
       };
     }
   }

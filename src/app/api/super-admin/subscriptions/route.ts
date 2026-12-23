@@ -11,10 +11,11 @@ async function auth() {
 
 export async function PATCH(req: NextRequest) {
   if (!await auth()) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { restaurantId, plan, period, status, nextBilling, extendDays } =
+  const { restaurantId, plan, period, status, nextBilling, extendDays, adminNotes } =
     (await req.json()) as {
       restaurantId: string; plan?: PlanId; period?: BillingPeriod;
       status?: SubscriptionStatus; nextBilling?: string; extendDays?: number;
+      adminNotes?: string;
     };
 
   if (extendDays) {
@@ -33,6 +34,16 @@ export async function PATCH(req: NextRequest) {
     const { error } = await updateSubscription(restaurantId, { nextBilling: base.toISOString(), status: "active" });
     if (error) return NextResponse.json({ error }, { status: 500 });
     return NextResponse.json({ ok: true, newNextBilling: base.toISOString() });
+  }
+
+  if (adminNotes !== undefined) {
+    if (flags.supabase) {
+      const admin = getSupabaseAdmin();
+      if (admin) {
+        await admin.from("subscriptions").update({ admin_notes: adminNotes }).eq("restaurant_id", restaurantId);
+      }
+    }
+    return NextResponse.json({ ok: true });
   }
 
   const { error } = await updateSubscription(restaurantId, {
