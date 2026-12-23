@@ -88,9 +88,9 @@ export default async function SuperAdminPage() {
   const mrr = rows.reduce((acc, row) => {
     if (!row.restaurant.active) return acc;
     if (row.sub.status === "trialing") return acc;
-    const plan = initialPlans[row.sub.plan];
-    if (row.sub.period === "annual") return acc + plan.priceAnnual / 12;
-    return acc + plan.priceMonthly;
+    const plan = initialPlans[row.sub.plan as PlanId] ?? initialPlans["pro"];
+    if (row.sub.period === "annual") return acc + (plan.priceAnnual ?? 0) / 12;
+    return acc + (plan.priceMonthly ?? 0);
   }, 0);
 
   return <SuperAdminClient rows={rows} mrr={Math.round(mrr)} arr={Math.round(mrr * 12)} initialPlans={initialPlans} />;
