@@ -91,7 +91,7 @@ export default function RegistroPage() {
                   <span className="mb-1 text-sm text-neutral-400">/{period === "annual" ? "año" : "mes"}</span>
                 </div>
                 {period === "annual" && (
-                  <p className="mt-1 text-xs text-emerald-600 font-semibold">🎉 Ahorras $1,700 vs pago mensual</p>
+                  <p className="mt-1 text-xs text-emerald-600 font-semibold">🎉 Ahorras $1,250 vs pago mensual</p>
                 )}
                 <hr className="my-4 border-neutral-100" />
                 <ul className="space-y-2.5">

@@ -5,7 +5,7 @@ export const PLANS: Record<PlanId, PlanDef> = {
     id: "pro",
     name: "MenuDigital Pro",
     priceMonthly: 350,
-    priceAnnual: 2500,
+    priceAnnual: 2950,
     maxProducts: null,
     video: true,
     languages: 5,

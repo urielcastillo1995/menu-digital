@@ -308,8 +308,8 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
               <div className="text-white/40 text-2xl font-light">|</div>
               <div>
                 <p className="text-xs text-white/70 mb-0.5">Anual</p>
-                <p className="text-4xl font-black text-white">$2,500<span className="text-base font-normal text-white/70">/año</span></p>
-                <p className="text-xs text-yellow-200 font-semibold">Ahorra $1,700 🎉</p>
+                <p className="text-4xl font-black text-white">$2,950<span className="text-base font-normal text-white/70">/año</span></p>
+                <p className="text-xs text-yellow-200 font-semibold">Ahorra $1,250 🎉</p>
               </div>
             </div>
           </div>
