@@ -239,7 +239,7 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
           El menú digital que <span style={{ color: "#E8552A" }}>lo tiene todo</span> en un solo plan
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-neutral-500 text-base">
-          Menú interactivo, gestión de pedidos, cocina, fidelización y más — desde <strong>$599/mes</strong> sin contratos.
+          Menú interactivo, gestión de pedidos, cocina, fidelización y más — desde <strong>$350/mes</strong> sin contratos.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Link href="/registro" className="rounded-full px-6 py-3 font-bold text-white shadow-lg" style={{ background: "#E8552A" }}>
