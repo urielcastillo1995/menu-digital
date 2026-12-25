@@ -15,6 +15,7 @@ const TABS = [
   { id: "pagos",      label: "💳 Pagos" },
   { id: "marketing",  label: "📣 Marketing" },
   { id: "horario",    label: "🕐 Horario" },
+  { id: "sucursales", label: "🏢 Sucursales" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -567,13 +568,19 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
           </div>
         )}
 
-        {/* Save bar — always visible */}
-        <div className="flex items-center gap-3 pt-2">
-          <button onClick={save} disabled={saving} className="rounded-xl bg-[#E8552A] px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
-            {saving ? "Guardando…" : "Guardar cambios"}
-          </button>
-          {saved && <span className="text-sm text-emerald-600">✓ Guardado</span>}
-        </div>
+        {tab === "sucursales" && (
+          <BranchesTab currentSlug={restaurant.slug} baseCurrency={restaurant.baseCurrency} />
+        )}
+
+        {/* Save bar — hidden on sucursales tab */}
+        {tab !== "sucursales" && (
+          <div className="flex items-center gap-3 pt-2">
+            <button onClick={save} disabled={saving} className="rounded-xl bg-[#E8552A] px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+              {saving ? "Guardando…" : "Guardar cambios"}
+            </button>
+            {saved && <span className="text-sm text-emerald-600">✓ Guardado</span>}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -597,5 +604,95 @@ function Text({ label, value, onChange, className = "", placeholder }: { label: 
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
         className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900" />
     </label>
+  );
+}
+
+function BranchesTab({ currentSlug, baseCurrency }: { currentSlug?: string; baseCurrency: string }) {
+  const [branches, setBranches] = useState<{ id: string; name: string; slug: string; active: boolean }[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newSlug, setNewSlug] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
+
+  useState(() => {
+    fetch("/api/admin/branches").then((r) => r.json()).then((d) => { setBranches(d.branches ?? []); setLoaded(true); }).catch(() => setLoaded(true));
+  });
+
+  async function handleCreate() {
+    if (!newName || !newSlug) return;
+    setCreating(true); setError("");
+    const res = await fetch("/api/admin/branches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: newName, slug: newSlug, baseCurrency }) });
+    const data = await res.json();
+    setCreating(false);
+    if (!res.ok) { setError(data.error ?? "Error al crear sucursal"); return; }
+    setBranches((prev) => [...prev, data.branch]);
+    setShowForm(false); setNewName(""); setNewSlug("");
+    router.refresh();
+  }
+
+  if (!loaded) return <div className="py-8 text-center text-sm text-neutral-400">Cargando sucursales…</div>;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h3 className="font-bold text-neutral-800">Mis sucursales</h3>
+        <p className="text-sm text-neutral-500">Cada sucursal tiene su propio menú, pedidos y QR. Todas bajo el mismo plan.</p>
+      </div>
+
+      <div className="space-y-3">
+        {branches.map((b) => (
+          <div key={b.id} className={`flex items-center justify-between rounded-xl border p-4 ${b.slug === currentSlug ? "border-orange-300 bg-orange-50" : "border-neutral-200 bg-white"}`}>
+            <div>
+              <p className="font-semibold text-neutral-800">{b.name}</p>
+              <p className="text-xs text-neutral-400">/r/{b.slug}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {b.slug === currentSlug && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-600">ACTUAL</span>}
+              <a href={`/r/${b.slug}`} target="_blank" className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-50">Ver menú ↗</a>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {!showForm ? (
+        <button onClick={() => setShowForm(true)} className="flex items-center gap-2 rounded-xl border border-dashed border-neutral-300 px-4 py-3 text-sm text-neutral-500 hover:border-neutral-400 hover:bg-neutral-50 w-full">
+          + Agregar nueva sucursal
+        </button>
+      ) : (
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-3">
+          <p className="font-semibold text-neutral-800">Nueva sucursal</p>
+          <div>
+            <label className="text-xs font-medium text-neutral-500">Nombre de la sucursal</label>
+            <input value={newName} onChange={(e) => { setNewName(e.target.value); if (!newSlug) setNewSlug(e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "")); }}
+              placeholder="Ej: Juchutan Norte" className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-neutral-500">Identificador (URL)</label>
+            <div className="mt-1 flex items-center gap-1 rounded-xl border border-neutral-200 px-3 py-2 text-sm">
+              <span className="text-neutral-400">/r/</span>
+              <input value={newSlug} onChange={(e) => setNewSlug(e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, ""))}
+                placeholder="juchutan-norte" className="flex-1 outline-none" />
+            </div>
+            <p className="mt-1 text-[11px] text-neutral-400">Solo letras, números y guiones. Ej: juchutan-norte</p>
+          </div>
+          {error && <p className="text-sm text-red-500">{error}</p>}
+          <div className="flex gap-2 pt-1">
+            <button onClick={handleCreate} disabled={creating || !newName || !newSlug} className="rounded-xl bg-[#E8552A] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {creating ? "Creando…" : "Crear sucursal"}
+            </button>
+            <button onClick={() => { setShowForm(false); setError(""); }} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-500 hover:bg-neutral-50">
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-700">
+        💡 Al crear una sucursal, configura su menú, horarios y pagos desde su propio panel. El plan cubre todas tus sucursales.
+      </div>
+    </div>
   );
 }

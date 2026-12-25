@@ -137,6 +137,7 @@ export interface Restaurant {
   deliveryFee: number;
   deliveryEtaMin?: number;
   active: boolean;
+  ownerId?: string;
   /** True when the owner has saved a Mercado Pago access token (the token
    *  itself is server-only and never sent to the client). */
   mpConfigured?: boolean;

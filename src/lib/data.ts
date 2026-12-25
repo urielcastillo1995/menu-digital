@@ -96,6 +96,7 @@ function mapRestaurant(r: any): Restaurant {
     address: r.address, phone: r.phone, socials: r.socials, hours: r.hours,
     tipPresets: r.tip_presets ?? [0, 10, 15, 20], taxIncluded: r.tax_included ?? true,
     deliveryFee: r.delivery_fee ?? 0, deliveryEtaMin: r.delivery_eta_min, active: r.active ?? true,
+    ownerId: r.owner_id ?? undefined,
     mpConfigured: Boolean(r.mp_access_token),
     stripeConfigured: Boolean(r.stripe_secret_key),
     blockedFeatures: r.blocked_features ?? [],
@@ -136,6 +137,33 @@ export async function getRestaurants(): Promise<Restaurant[]> {
     return (data ?? []).map(mapRestaurant);
   }
   return store().restaurants;
+}
+
+export async function getBranches(ownerId: string): Promise<Restaurant[]> {
+  if (!flags.supabase || !ownerId) return [];
+  const admin = await getSupabaseAdmin();
+  const { data } = await admin!.from("restaurants").select("*").eq("owner_id", ownerId).order("name");
+  return (data ?? []).map(mapRestaurant);
+}
+
+export async function createBranch(ownerId: string, name: string, slug: string, baseCurrency: string): Promise<Restaurant | null> {
+  if (!flags.supabase) return null;
+  const admin = await getSupabaseAdmin();
+  const { data, error } = await admin!.from("restaurants").insert({
+    id: crypto.randomUUID(),
+    owner_id: ownerId,
+    name,
+    slug,
+    base_currency: baseCurrency,
+    plan: "pro",
+    active: true,
+    brand: { primaryColor: "#E8552A" },
+    tip_presets: [0, 10, 15, 20],
+    tax_included: true,
+    delivery_fee: 0,
+  }).select().single();
+  if (error || !data) return null;
+  return mapRestaurant(data);
 }
 
 export async function getCategories(restaurantId: string): Promise<Category[]> {

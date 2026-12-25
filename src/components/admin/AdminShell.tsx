@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import type { Role } from "@/lib/types";
 import { SECTIONS, canAccess } from "@/lib/permissions";
 
+interface Branch { id: string; name: string; slug: string; }
+
 export default function AdminShell({
   role, permissions, name, restaurantName, slug, active, children,
 }: {
@@ -20,9 +22,12 @@ export default function AdminShell({
   const router = useRouter();
   const items = SECTIONS.filter((n) => canAccess(role, permissions, n.key));
   const [live, setLive] = useState<boolean | null>(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [showBranches, setShowBranches] = useState(false);
 
   useEffect(() => {
     fetch("/api/health").then((r) => r.json()).then((d) => setLive(Boolean(d.supabase))).catch(() => {});
+    fetch("/api/admin/branches").then((r) => r.json()).then((d) => setBranches(d.branches ?? [])).catch(() => {});
   }, []);
 
   async function logout() {
@@ -37,7 +42,38 @@ export default function AdminShell({
       <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-white px-4 py-3">
         <div className="flex items-center gap-2">
           <Link href="/admin" className="font-black">🍽️ Salur</Link>
-          {restaurantName && <span className="hidden text-sm text-neutral-400 sm:inline">· {restaurantName}</span>}
+          {restaurantName && (
+            <div className="relative">
+              <button
+                onClick={() => setShowBranches((v) => !v)}
+                className="hidden items-center gap-1 rounded-lg px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-50 sm:flex"
+              >
+                {restaurantName}
+                {branches.length > 1 && <span className="text-[10px] text-neutral-400">▾</span>}
+              </button>
+              {showBranches && branches.length > 1 && (
+                <div className="absolute left-0 top-full z-50 mt-1 min-w-[200px] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-lg">
+                  <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-neutral-400">Sucursales</p>
+                  {branches.map((b) => (
+                    <a
+                      key={b.id}
+                      href={`/admin?branch=${b.slug}`}
+                      className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-neutral-50"
+                      onClick={() => setShowBranches(false)}
+                    >
+                      <span className={b.slug === slug ? "text-orange-500" : "text-neutral-300"}>●</span>
+                      {b.name}
+                    </a>
+                  ))}
+                  <div className="border-t border-neutral-100 p-2">
+                    <a href="/admin/brand?tab=sucursales" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-neutral-500 hover:bg-neutral-50">
+                      + Agregar sucursal
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-3 text-sm">
           {live !== null && (
