@@ -309,6 +309,10 @@ export default function TableFloorEditor({ slug }: { slug: string }) {
             <div className="mb-3 flex flex-col items-center rounded-xl bg-neutral-50 p-3">
               {qrUrl ? <img src={qrUrl} alt="QR" className="h-32 w-32" /> : <div className="h-32 w-32 animate-pulse rounded bg-neutral-200" />}
               <button onClick={downloadQr} className="mt-2 text-xs font-semibold text-[#E8552A] hover:underline">⬇ Descargar QR</button>
+              <p className="mt-2 text-center text-[11px] text-neutral-400 leading-snug">
+                Descarga e imprime este QR en una tarjeta o porta-menú.<br />
+                Al escanearlo, el cliente verá el menú y podrá ordenar desde su mesa.
+              </p>
             </div>
 
             {/* Edit fields */}
