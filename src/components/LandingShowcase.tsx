@@ -266,28 +266,20 @@ function ComparativaSection() {
 }
 
 // ─── Clientes section ────────────────────────────────────────────────────────
-const CLIENTES = [
-  { name: "El Güero", sub: "TACOS & ANTOJITOS", bg: "#b91c1c", text: "#fff" },
-  { name: "Napoli", sub: "PIZZERÍA ITALIANA", bg: "#1e3a8a", text: "#fff" },
-  { name: "Bella Vista", sub: "CAFÉ & DESAYUNOS", bg: "#78350f", text: "#fef3c7" },
-  { name: "Don Jorge", sub: "PARRILLA & CARNES", bg: "#1c1917", text: "#f5f5f4" },
-  { name: "Zen", sub: "SUSHI & FUSIÓN", bg: "#134e4a", text: "#ccfbf1" },
-  { name: "Burger Bros", sub: "HAMBURGUESAS", bg: "#ea580c", text: "#fff" },
-  { name: "La Terraza", sub: "MARISCOS & MAR", bg: "#0c4a6e", text: "#e0f2fe" },
-  { name: "Luna Dulce", sub: "PASTELERÍA FINA", bg: "#6d28d9", text: "#ede9fe" },
-  { name: "El Rancho", sub: "COCINA MEXICANA", bg: "#15803d", text: "#dcfce7" },
-  { name: "Sakura", sub: "COCINA ASIÁTICA", bg: "#9f1239", text: "#ffe4e6" },
+const LOGOS = [
+  { src: "/logos/elena-fuentes.webp", alt: "Elena Fuentes Repostera" },
+  { src: "/logos/henderson.webp",     alt: "Restaurant Henderson" },
+  { src: "/logos/bocelp.webp",        alt: "Bocelp Empanadas" },
+  { src: "/logos/burguesitas.webp",   alt: "Burguesitas" },
+  { src: "/logos/rimberio.png",       alt: "Rimberio Restaurant" },
+  { src: "/logos/entre-amigos.webp",  alt: "Entre Amigos Parrilla" },
+  { src: "/logos/la-cocina-paisa.webp", alt: "La Cocina Paisa" },
+  { src: "/logos/pizzeria-gourmet.webp", alt: "Pizzería Gourmet" },
+  { src: "/logos/del-tano.webp",      alt: "Del Tano" },
+  { src: "/logos/el-pulpo.webp",      alt: "El Pulpo Simpático" },
+  { src: "/logos/mercado-del-barrio.webp", alt: "Mercado del Barrio" },
+  { src: "/logos/aroma-cafe.webp",    alt: "Aroma Café" },
 ];
-
-function LogoCard({ name, sub, bg, text }: { name: string; sub: string; bg: string; text: string }) {
-  return (
-    <div className="shrink-0 w-28 h-28 rounded-2xl overflow-hidden shadow-sm border border-black/10 flex flex-col items-center justify-center gap-1 px-2"
-      style={{ background: bg }}>
-      <span className="text-center font-black leading-tight text-base" style={{ color: text, fontSize: "15px" }}>{name}</span>
-      <span className="text-center font-semibold leading-tight" style={{ color: text, fontSize: "7px", letterSpacing: "0.08em", opacity: 0.8 }}>{sub}</span>
-    </div>
-  );
-}
 
 function ClientesSection() {
   return (
@@ -298,9 +290,12 @@ function ClientesSection() {
       </div>
       {/* Marquee infinito */}
       <div className="relative flex overflow-hidden">
-        <div className="flex animate-marquee gap-5 pr-5">
-          {[...CLIENTES, ...CLIENTES].map((c, i) => (
-            <LogoCard key={i} {...c} />
+        <div className="flex animate-marquee gap-6 pr-6 items-center">
+          {[...LOGOS, ...LOGOS].map((l, i) => (
+            <div key={i} className="shrink-0 w-24 h-24 rounded-2xl overflow-hidden border border-neutral-100 shadow-sm bg-white flex items-center justify-center p-1.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={l.src} alt={l.alt} className="w-full h-full object-contain" />
+            </div>
           ))}
         </div>
       </div>
