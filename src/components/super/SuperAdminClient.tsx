@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { Restaurant, Subscription, PlanId, SubscriptionStatus, PlanDef, RestaurantFeature } from "@/lib/types";
 import { PLAN_LIST, PLANS } from "@/lib/plans";
 import { formatMoney } from "@/lib/currency";
@@ -81,7 +81,7 @@ function PieSlice({ pct, color }: { pct: number; color: string }) {
 }
 
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
-const TABS = ["Dashboard", "Restaurantes", "Suscripciones", "Planes"] as const;
+const TABS = ["Dashboard", "Restaurantes", "Suscripciones", "Planes", "Ajustes"] as const;
 type Tab = typeof TABS[number];
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -89,6 +89,18 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
   const [tab, setTab] = useState<Tab>("Dashboard");
   const [search, setSearch] = useState("");
   const [filterPlan, setFilterPlan] = useState<PlanId | "all">("all");
+  // ── Ajustes de plataforma ──────────────────────────────────────────────────
+  const [settingsWa, setSettingsWa] = useState("");
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+
+  useEffect(() => {
+    if (tab === "Ajustes") {
+      fetch("/api/super-admin/settings").then((r) => r.json()).then((d) => {
+        setSettingsWa(d.settings?.support_whatsapp ?? "");
+      }).catch(() => {});
+    }
+  }, [tab]);
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "expiring" | "expired" | "suspended">("all");
   const [loading, setLoading] = useState<string | null>(null);
   const [localRows, setLocalRows] = useState(rows);
@@ -1026,6 +1038,54 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
               })}
             </div>
           </>
+        )}
+
+        {/* ── ⚙️ Ajustes ── */}
+        {tab === "Ajustes" && (
+          <div className="max-w-lg space-y-6">
+            <h1 className="text-2xl font-black text-neutral-800">Ajustes de plataforma</h1>
+
+            <div className="rounded-2xl bg-white p-6 shadow-sm space-y-4">
+              <div>
+                <p className="font-bold text-neutral-800 mb-1">📱 WhatsApp de soporte</p>
+                <p className="text-xs text-neutral-500 mb-3">
+                  Este número aparece en el botón de contacto cuando un dueño quiere activar una función bloqueada o necesita soporte.
+                </p>
+                <label className="text-xs font-medium text-neutral-500">Número (solo dígitos, sin +)</label>
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="rounded-l-xl border border-r-0 border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-500">+</span>
+                  <input
+                    type="tel"
+                    value={settingsWa}
+                    onChange={(e) => { setSettingsWa(e.target.value.replace(/\D/g, "")); setSettingsSaved(false); }}
+                    placeholder="526671234567"
+                    className="flex-1 rounded-r-xl border border-neutral-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-neutral-400">Ejemplo: 526671234567 (código de país + número sin espacios)</p>
+              </div>
+
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  onClick={async () => {
+                    setSettingsSaving(true); setSettingsSaved(false);
+                    await fetch("/api/super-admin/settings", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ support_whatsapp: settingsWa }),
+                    });
+                    setSettingsSaving(false); setSettingsSaved(true);
+                    setTimeout(() => setSettingsSaved(false), 3000);
+                  }}
+                  disabled={settingsSaving}
+                  className="rounded-xl bg-[#E8552A] px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  {settingsSaving ? "Guardando…" : "Guardar"}
+                </button>
+                {settingsSaved && <span className="text-sm font-semibold text-emerald-600">✓ Guardado</span>}
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
