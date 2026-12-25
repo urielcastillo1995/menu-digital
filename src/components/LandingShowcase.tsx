@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -203,6 +203,97 @@ function CocinaSection() {
 }
 
 /* ─── MAIN COMPONENT ─── */
+// ─── FAQ accordion ───────────────────────────────────────────────────────────
+function FaqItem({ q, a }: { q: string; a: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-2xl border border-neutral-200 bg-white overflow-hidden">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left text-sm font-semibold text-neutral-800 hover:bg-neutral-50 transition"
+      >
+        <span>{q}</span>
+        <span className="shrink-0 text-lg text-neutral-400 transition-transform" style={{ transform: open ? "rotate(45deg)" : "rotate(0deg)" }}>+</span>
+      </button>
+      {open && (
+        <div className="px-5 pb-4 text-sm text-neutral-600 leading-relaxed border-t border-neutral-100 pt-3">
+          {a}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── WhatsApp flotante + pop-up de salida ────────────────────────────────────
+function WaFloating() {
+  const [waNumber, setWaNumber] = useState("");
+  const [exitPopup, setExitPopup] = useState(false);
+  const [popupDismissed, setPopupDismissed] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/platform").then((r) => r.json()).then((d) => setWaNumber(d.settings?.support_whatsapp ?? "")).catch(() => {});
+  }, []);
+
+  // Exit-intent: cuando el mouse sale por arriba
+  useEffect(() => {
+    if (popupDismissed) return;
+    function onMouseLeave(e: MouseEvent) {
+      if (e.clientY < 10) setExitPopup(true);
+    }
+    document.addEventListener("mouseleave", onMouseLeave);
+    return () => document.removeEventListener("mouseleave", onMouseLeave);
+  }, [popupDismissed]);
+
+  if (!waNumber) return null;
+
+  const waLink = (msg: string) => `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`;
+
+  return (
+    <>
+      {/* Botón flotante */}
+      <a
+        href={waLink("Hola, me interesa saber más sobre el menú digital para mi restaurante 👋")}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="fixed bottom-6 right-5 z-50 flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-emerald-600 transition"
+        style={{ animation: "popIn 0.4s ease both" }}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.136.564 4.133 1.55 5.86L0 24l6.336-1.52A11.942 11.942 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 01-5.004-1.37l-.36-.213-3.76.903.953-3.655-.234-.376A9.818 9.818 0 1112 21.818z"/></svg>
+        ¿Tienes dudas?
+      </a>
+
+      {/* Pop-up de salida */}
+      {exitPopup && !popupDismissed && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={() => { setExitPopup(false); setPopupDismissed(true); }}>
+          <div className="relative max-w-sm w-full rounded-3xl bg-white p-8 text-center shadow-2xl" onClick={(e) => e.stopPropagation()} style={{ animation: "popIn 0.3s ease both" }}>
+            <button className="absolute top-4 right-4 text-neutral-300 hover:text-neutral-500 text-xl" onClick={() => { setExitPopup(false); setPopupDismissed(true); }}>×</button>
+            <div className="text-5xl mb-3">🤔</div>
+            <h3 className="text-xl font-black text-neutral-900">¿Te vas sin probar gratis?</h3>
+            <p className="mt-2 text-sm text-neutral-500">14 días sin costo y sin tarjeta. Cancela cuando quieras.<br />No tienes nada que perder.</p>
+            <Link
+              href="/registro"
+              className="mt-5 block rounded-full py-3 font-bold text-white"
+              style={{ background: "#E8552A" }}
+              onClick={() => setPopupDismissed(true)}
+            >
+              Quiero mis 14 días gratis →
+            </Link>
+            <a
+              href={waLink("Hola, tengo dudas sobre el menú digital antes de registrarme")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 block text-xs text-neutral-400 hover:text-neutral-600"
+            >
+              Prefiero hablar con alguien primero →
+            </a>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ─── Main ─────────────────────────────────────────────────────────────────────
 export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
   const [active, setActive] = useState<Section>("menu");
   const [animKey, setAnimKey] = useState(0);
@@ -348,14 +439,84 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
         </div>
       </section>
 
+      {/* ── Testimonios ── */}
+      <section className="mx-auto max-w-5xl px-5 pb-16">
+        <div className="text-center mb-10">
+          <h2 className="text-2xl font-black text-neutral-900">Lo que dicen los dueños</h2>
+          <p className="mt-1 text-sm text-neutral-500">Restaurantes que ya digitalizaron su menú con nosotros</p>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-3">
+          {[
+            { name: "Carlos M.", place: "Tacos El Güero · Culiacán", text: "Desde que puse el menú digital mis clientes ya no me preguntan el precio de todo. Piden solos desde el celular y yo solo recibo la comanda en cocina. Cambió todo.", stars: 5, avatar: "👨‍🍳" },
+            { name: "Laura V.", place: "Café Miel · Mazatlán", text: "Pensé que iba a ser complicado pero en un día ya lo tenía listo. Mis mesas tienen el QR y los clientes están encantados. El soporte responde rapidísimo.", stars: 5, avatar: "👩‍💼" },
+            { name: "Roberto S.", place: "El Rincón Norteño · Los Mochis", text: "Probé otras apps y me cobraban comisión por pedido. Aquí pago fijo al mes y no me descuentan nada. Ya recuperé la inversión en la primera semana.", stars: 5, avatar: "🧑‍🍳" },
+          ].map((t) => (
+            <div key={t.name} className="rounded-2xl bg-white p-6 shadow-sm border border-neutral-100 flex flex-col gap-3">
+              <div className="flex gap-0.5">
+                {Array.from({ length: t.stars }).map((_, i) => (
+                  <span key={i} className="text-amber-400 text-sm">★</span>
+                ))}
+              </div>
+              <p className="text-sm text-neutral-700 leading-relaxed flex-1">&ldquo;{t.text}&rdquo;</p>
+              <div className="flex items-center gap-3 pt-2 border-t border-neutral-50">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-50 text-xl">{t.avatar}</div>
+                <div>
+                  <p className="text-sm font-bold text-neutral-800">{t.name}</p>
+                  <p className="text-xs text-neutral-400">{t.place}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── FAQ ── */}
+      <section className="mx-auto max-w-2xl px-5 pb-16">
+        <div className="text-center mb-8">
+          <h2 className="text-2xl font-black text-neutral-900">Preguntas frecuentes</h2>
+          <p className="mt-1 text-sm text-neutral-500">Todo lo que necesitas saber antes de empezar</p>
+        </div>
+        <div className="space-y-3">
+          {[
+            { q: "¿Necesito saber de tecnología o diseño?", a: "Para nada. El sistema está pensado para dueños de restaurante, no para técnicos. En menos de un día tienes tu menú listo con tu logo, colores y platillos. Nosotros te acompañamos." },
+            { q: "¿Qué pasa si cancelo?", a: "Puedes cancelar cuando quieras sin penalizaciones. No hay contratos ni letras chicas. Tu menú permanece activo hasta que termine el período pagado." },
+            { q: "¿Funciona sin internet en el restaurante?", a: "El cliente necesita internet para ver el menú desde su celular. Dentro del panel de administración también necesitas conexión, pero generalmente los restaurantes ya tienen Wi-Fi." },
+            { q: "¿Me cobran comisión por cada pedido?", a: "No. Pagas una sola cuota mensual o anual y todos los pedidos son tuyos. Sin comisiones, sin porcentajes, sin sorpresas." },
+            { q: "¿Puedo tener más de un restaurante o sucursal?", a: "Sí, el sistema soporta múltiples sucursales bajo el mismo plan. Cada sucursal tiene su propio menú, pedidos y QR." },
+            { q: "¿Hay soporte si tengo algún problema?", a: "Siempre. Contamos con atención por WhatsApp para resolver cualquier duda o situación que se presente. Estamos contigo en todo momento." },
+          ].map((item) => (
+            <FaqItem key={item.q} q={item.q} a={item.a} />
+          ))}
+        </div>
+      </section>
+
+      {/* ── CTA final ── */}
+      <section className="mx-auto max-w-2xl px-5 pb-20 text-center">
+        <div className="rounded-3xl px-8 py-10" style={{ background: "linear-gradient(135deg, #E8552A 0%, #d04a22 100%)" }}>
+          <p className="text-3xl font-black text-white leading-tight">¿Listo para digitalizar<br />tu restaurante hoy?</p>
+          <p className="mt-3 text-sm text-white/80">14 días gratis · Sin tarjeta · Cancela cuando quieras</p>
+          <Link href="/registro" className="mt-6 inline-block rounded-full bg-white px-8 py-3 font-bold text-[#E8552A] hover:bg-orange-50 transition">
+            Comenzar gratis →
+          </Link>
+        </div>
+      </section>
+
       <footer className="border-t py-8 text-center text-xs text-neutral-400">
         MenuDigital · Todo lo que necesitas para digitalizar tu restaurante
       </footer>
+
+      {/* ── WhatsApp flotante ── */}
+      <WaFloating />
 
       <style>{`
         @keyframes fadeSlide {
           from { opacity: 0; transform: translateY(8px); }
           to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes popIn {
+          0% { opacity: 0; transform: scale(0.7); }
+          80% { transform: scale(1.05); }
+          100% { opacity: 1; transform: scale(1); }
         }
       `}</style>
     </main>
