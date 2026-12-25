@@ -203,6 +203,68 @@ function CocinaSection() {
 }
 
 /* ─── MAIN COMPONENT ─── */
+// ─── Comparativa section ─────────────────────────────────────────────────────
+const COMPARATIVA_ROWS = [
+  { feature: "Precio mensual",         fisico: "$300–600 impresión", otras: "$500–1,500/mes", salur: "$350/mes" },
+  { feature: "Pedidos desde el celular", fisico: false, otras: true, salur: true },
+  { feature: "QR por mesa",            fisico: false, otras: "Algunos", salur: true },
+  { feature: "Para llevar / Recoger",  fisico: false, otras: "Algunos", salur: true },
+  { feature: "Fidelización (sellos)",  fisico: false, otras: false, salur: true },
+  { feature: "Cambios en tiempo real", fisico: false, otras: true, salur: true },
+  { feature: "Múltiples sucursales",   fisico: "Manual", otras: "Extra $$$", salur: true },
+  { feature: "Estadísticas de ventas", fisico: false, otras: "Algunas", salur: true },
+  { feature: "Soporte en español",     fisico: false, otras: "Limitado", salur: true },
+  { feature: "Sin comisión por pedido", fisico: true, otras: false, salur: true },
+];
+
+function CmpCell({ val }: { val: boolean | string }) {
+  if (val === true) return <span className="flex justify-center"><span className="text-emerald-500 text-lg">✓</span></span>;
+  if (val === false) return <span className="flex justify-center"><span className="text-neutral-300 text-lg">✕</span></span>;
+  return <span className="text-center text-xs text-neutral-500">{val}</span>;
+}
+
+function ComparativaSection() {
+  return (
+    <section className="mx-auto max-w-5xl px-5 pb-16">
+      <div className="text-center mb-10">
+        <span className="inline-block rounded-full bg-orange-50 px-4 py-1 text-xs font-bold text-orange-600 mb-3">¿Por qué nosotros?</span>
+        <h2 className="text-3xl font-black text-neutral-900">Compara antes de decidir</h2>
+        <p className="mt-2 text-sm text-neutral-500">Menú Digital vs imprimir un menú físico vs otras plataformas</p>
+      </div>
+      <div className="overflow-auto rounded-3xl border border-neutral-200 bg-white shadow-sm">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b">
+              <th className="px-5 py-4 text-left text-xs font-semibold text-neutral-500 w-1/3">Característica</th>
+              <th className="px-4 py-4 text-center text-xs font-semibold text-neutral-400">Menú físico</th>
+              <th className="px-4 py-4 text-center text-xs font-semibold text-neutral-400">Otras apps</th>
+              <th className="px-4 py-4 text-center text-xs font-black" style={{ color: "#E8552A" }}>
+                <span className="inline-flex flex-col items-center gap-0.5">
+                  <span>Menú Digital</span>
+                  <span className="rounded-full px-2 py-0.5 text-[10px] text-white" style={{ background: "#E8552A" }}>Recomendado</span>
+                </span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARATIVA_ROWS.map((row, i) => (
+              <tr key={i} className={`border-b last:border-0 ${i % 2 === 0 ? "bg-neutral-50/50" : ""}`}>
+                <td className="px-5 py-3 font-medium text-neutral-800">{row.feature}</td>
+                <td className="px-4 py-3"><CmpCell val={row.fisico} /></td>
+                <td className="px-4 py-3"><CmpCell val={row.otras} /></td>
+                <td className="px-4 py-3" style={{ background: "rgba(232,85,42,0.04)" }}>
+                  <CmpCell val={row.salur} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-4 text-center text-xs text-neutral-400">* Precios estimados al momento de publicación. Pueden variar según proveedor.</p>
+    </section>
+  );
+}
+
 // ─── Urgency bar ─────────────────────────────────────────────────────────────
 function UrgencyBar() {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
@@ -614,6 +676,9 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
           ))}
         </div>
       </section>
+
+      {/* ── Comparativa ── */}
+      <ComparativaSection />
 
       {/* ── CTA final ── */}
       <section className="mx-auto max-w-2xl px-5 pb-20 text-center">
