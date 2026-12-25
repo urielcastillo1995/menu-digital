@@ -167,24 +167,25 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
       {/* Tab bar */}
       <div className="sticky top-0 z-10 -mx-4 bg-white px-4 shadow-sm sm:-mx-6 sm:px-6">
         <div className="flex overflow-x-auto scrollbar-hide gap-0">
-          {TABS.filter((t) => {
-            if (t.id === "marketing" && isBlocked("promotions")) return false;
-            if (t.id === "sucursales" && isBlocked("branches")) return false;
-            return true;
-          }).map((t) => (
+          {TABS.map((t) => {
+            const tabLocked =
+              (t.id === "marketing" && isBlocked("promotions")) ||
+              (t.id === "sucursales" && isBlocked("branches"));
+            return (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1 ${
                 tab === t.id
                   ? "border-[#E8552A] text-[#E8552A]"
                   : "border-transparent text-neutral-500 hover:text-neutral-700"
               }`}
             >
-              {t.label}
+              {t.label}{tabLocked && <span className="text-[11px]">🔒</span>}
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -490,7 +491,10 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
         )}
 
         {/* ── 📣 Marketing ── */}
-        {tab === "marketing" && (
+        {tab === "marketing" && isBlocked("promotions") && (
+          <FeatureLocked name="Marketing y Promociones" description="Crea carruseles de promociones, cupones de descuento y sugerencias de productos al momento de pagar." />
+        )}
+        {tab === "marketing" && !isBlocked("promotions") && (
           <div className="space-y-4">
             <div className="rounded-2xl bg-white p-5 shadow-sm">
               <p className="mb-1 text-sm font-semibold text-neutral-700">Carrusel de promociones</p>
@@ -512,6 +516,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
             <CheckoutSuggestionsPicker products={suggestionProducts} categories={suggestionCategories} />
           </div>
         )}
+        {tab === "marketing" && isBlocked("promotions") && null /* FeatureLocked already rendered above */}
 
         {/* ── 🕐 Horario ── */}
         {tab === "horario" && (
@@ -570,7 +575,11 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
         )}
 
         {tab === "sucursales" && (
-          <BranchesTab currentSlug={restaurant.slug} baseCurrency={restaurant.baseCurrency} />
+          isBlocked("branches") ? (
+            <FeatureLocked name="Sucursales múltiples" description="Administra varias sucursales de tu negocio desde un solo panel, con menú, pedidos y QR independientes para cada una." />
+          ) : (
+            <BranchesTab currentSlug={restaurant.slug} baseCurrency={restaurant.baseCurrency} />
+          )
         )}
 
         {/* Save bar — hidden on sucursales tab */}
@@ -605,6 +614,31 @@ function Text({ label, value, onChange, className = "", placeholder }: { label: 
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
         className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-neutral-900" />
     </label>
+  );
+}
+
+function FeatureLocked({ name, description }: { name: string; description: string }) {
+  const waLink = "https://wa.me/52" + encodeURIComponent("TU_NUMERO") + "?text=" + encodeURIComponent(`Hola, me interesa activar la función "${name}" en mi plan de Salur. ¿Pueden ayudarme?`);
+  return (
+    <div className="flex flex-col items-center justify-center gap-5 py-14 px-6 text-center">
+      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-orange-50 text-5xl">🔒</div>
+      <div>
+        <p className="text-lg font-black text-neutral-800">{name}</p>
+        <p className="mt-1 text-sm text-neutral-500 max-w-xs">{description}</p>
+      </div>
+      <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-700 max-w-xs">
+        Esta función no está incluida en tu plan actual. Contacta con nosotros para activarla.
+      </div>
+      <a
+        href={waLink}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-600 transition"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.117 1.532 5.845L0 24l6.302-1.513A11.943 11.943 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.818 9.818 0 01-5.034-1.391l-.361-.214-3.741.898.933-3.638-.235-.374A9.818 9.818 0 1112 21.818z"/></svg>
+        Solicitar activación por WhatsApp
+      </a>
+    </div>
   );
 }
 
