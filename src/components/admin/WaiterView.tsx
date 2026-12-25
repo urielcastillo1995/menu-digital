@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/currency";
 import type { Category, CurrencyCode, Product } from "@/lib/types";
+import { getSupabaseBrowser } from "@/lib/supabase/client";
 
 const CELL = 72;
 
@@ -42,6 +43,7 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [readyToast, setReadyToast] = useState<{ label: string; id: string } | null>(null);
 
   const fmt = (n: number) => formatMoney(n, currency);
 
@@ -79,6 +81,46 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
     loadFloor();
     const t = setInterval(loadFloor, 20000);
     return () => clearInterval(t);
+  }, [loadFloor]);
+
+  // ── Supabase Realtime: notificar cuando un pedido pasa a "ready" ───────────
+  useEffect(() => {
+    const sb = getSupabaseBrowser();
+    if (!sb) return;
+
+    // Pedir permiso de notificaciones del navegador
+    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
+
+    const channel = sb
+      .channel("orders-ready")
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "orders", filter: "status=eq.ready" },
+        (payload) => {
+          const order = payload.new as { id: string; table_label?: string; order_code?: string };
+          const label = order.table_label ?? order.order_code ?? "Pedido";
+
+          // Toast in-app
+          setReadyToast({ label, id: order.id });
+          setTimeout(() => setReadyToast(null), 6000);
+
+          // Browser notification
+          if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+            new Notification("🍽️ Pedido listo para entregar", {
+              body: `${label} está listo. ¡Llévalo a la mesa!`,
+              icon: "/icon-192.png",
+            });
+          }
+
+          // Recargar el piso para reflejar cambio
+          loadFloor();
+        }
+      )
+      .subscribe();
+
+    return () => { sb.removeChannel(channel); };
   }, [loadFloor]);
 
   useEffect(() => {
@@ -169,6 +211,17 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
   if (!selectedMesa) {
     return (
       <div className="flex flex-col gap-4">
+        {/* Toast notificación pedido listo */}
+        {readyToast && (
+          <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 animate-bounce-in flex items-center gap-3 rounded-2xl bg-emerald-500 px-5 py-3 shadow-xl text-white">
+            <span className="text-2xl">🍽️</span>
+            <div>
+              <p className="font-bold text-sm">¡Pedido listo para entregar!</p>
+              <p className="text-xs opacity-90">{readyToast.label} — llévalo a la mesa</p>
+            </div>
+            <button onClick={() => setReadyToast(null)} className="ml-2 text-white/70 hover:text-white text-lg leading-none">×</button>
+          </div>
+        )}
         <div>
           <h1 className="text-xl font-black">Tomar pedido</h1>
           <p className="text-sm text-neutral-500">Toca una mesa para agregar platillos y enviarlos a cocina.</p>
