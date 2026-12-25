@@ -265,6 +265,40 @@ function ComparativaSection() {
   );
 }
 
+// ─── Clientes section ────────────────────────────────────────────────────────
+const CLIENTES = [
+  { emoji: "🌮", name: "Tacos El Güero" },
+  { emoji: "🍕", name: "Pizza Napoli" },
+  { emoji: "☕", name: "Café Bella Vista" },
+  { emoji: "🥩", name: "Parrilla Don Jorge" },
+  { emoji: "🍣", name: "Sushi Zen" },
+  { emoji: "🍔", name: "Burger Bros" },
+  { emoji: "🌯", name: "Kebab Express" },
+  { emoji: "🍰", name: "Pastelería Luna" },
+];
+
+function ClientesSection() {
+  return (
+    <section className="border-y border-neutral-100 bg-white py-10 overflow-hidden">
+      <p className="text-center text-xs font-semibold uppercase tracking-widest text-neutral-400 mb-6">
+        Confiado por restaurantes en todo México
+      </p>
+      {/* Marquee infinito */}
+      <div className="relative flex overflow-hidden">
+        <div className="flex animate-marquee gap-6 pr-6">
+          {[...CLIENTES, ...CLIENTES].map((c, i) => (
+            <div key={i} className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-neutral-100 bg-neutral-50 px-5 py-3">
+              <span className="text-2xl">{c.emoji}</span>
+              <span className="whitespace-nowrap text-sm font-semibold text-neutral-700">{c.name}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="text-center text-[11px] text-neutral-300 mt-4">* Logos de ejemplo — se actualizan con clientes reales</p>
+    </section>
+  );
+}
+
 // ─── Garantía section ────────────────────────────────────────────────────────
 const GARANTIA_ITEMS = [
   { icon: "🎁", title: "14 días gratis", desc: "Prueba todo sin pagar nada. Sin tarjeta de crédito requerida." },
@@ -648,6 +682,9 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
         </div>
       </section>
 
+      {/* ── Clientes ── */}
+      <ClientesSection />
+
       {/* ── Formulario de contacto rápido ── */}
       <section className="mx-auto max-w-2xl px-5 pb-16">
         <div className="rounded-3xl border-2 border-orange-100 bg-white px-8 py-10 shadow-sm">
@@ -736,6 +773,14 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
       <WaFloating />
 
       <style>{`
+        @keyframes marquee {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        .animate-marquee {
+          animation: marquee 24s linear infinite;
+          min-width: max-content;
+        }
         @keyframes fadeSlide {
           from { opacity: 0; transform: translateY(8px); }
           to   { opacity: 1; transform: translateY(0); }
