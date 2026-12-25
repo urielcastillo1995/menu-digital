@@ -203,6 +203,47 @@ function CocinaSection() {
 }
 
 /* ─── MAIN COMPONENT ─── */
+// ─── Urgency bar ─────────────────────────────────────────────────────────────
+function UrgencyBar() {
+  const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
+
+  useEffect(() => {
+    function calc() {
+      const now = new Date();
+      // Cuenta hasta el último día del mes a las 23:59:59
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+      const diff = Math.max(0, end.getTime() - now.getTime());
+      const days = Math.floor(diff / 86400000);
+      const hours = Math.floor((diff % 86400000) / 3600000);
+      const mins = Math.floor((diff % 3600000) / 60000);
+      const secs = Math.floor((diff % 60000) / 1000);
+      setTimeLeft({ days, hours, mins, secs });
+    }
+    calc();
+    const id = setInterval(calc, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  return (
+    <div className="sticky top-0 z-40 w-full" style={{ background: "#E8552A" }}>
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-center text-sm font-semibold text-white">
+        <span>🔥 Oferta especial de mes — primeros 14 días gratis</span>
+        <span className="flex items-center gap-1.5">
+          <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-xs">{pad(timeLeft.days)}d</span>
+          <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-xs">{pad(timeLeft.hours)}h</span>
+          <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-xs">{pad(timeLeft.mins)}m</span>
+          <span className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-xs">{pad(timeLeft.secs)}s</span>
+        </span>
+        <Link href="/registro" className="rounded-full bg-white px-4 py-1 text-xs font-black" style={{ color: "#E8552A" }}>
+          Registrarme ahora →
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 // ─── Lead capture form ───────────────────────────────────────────────────────
 function LeadForm() {
   const [form, setForm] = useState({ name: "", whatsapp: "", restaurant_name: "", city: "" });
@@ -378,6 +419,7 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
 
   return (
     <main className="min-h-screen bg-[#faf8f5] text-neutral-900">
+      <UrgencyBar />
       {/* Nav */}
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
         <span className="text-lg font-black tracking-tight">🍽️ MenuDigital</span>
