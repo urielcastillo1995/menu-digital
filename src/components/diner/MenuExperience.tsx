@@ -248,47 +248,13 @@ export default function MenuExperience({ restaurant, categories, products, table
 
   return (
     <div className="mx-auto min-h-screen max-w-md pb-28" style={{ background: "var(--menu-bg)", fontFamily: "var(--menu-font)" }}>
-      {/* Utility controls — very top, sticky */}
-      <div className="sticky top-0 z-30 flex items-center justify-end gap-1 px-3 py-1.5" style={{ background: "var(--menu-bg)" }}>
-        <select
-          value={settings.locale}
-          onChange={(e) => update({ locale: e.target.value as typeof settings.locale })}
-          className="rounded-lg border border-neutral-200 px-1.5 py-0.5 text-xs"
-          aria-label={T.language}
-        >
-          {availableLocales.map((l) => (
-            <option key={l} value={l}>{LOCALE_FLAGS[l]} {LOCALE_LABELS[l]}</option>
-          ))}
-        </select>
-        {caps.currencyConverter && (
-          <select
-            value={settings.currency}
-            onChange={(e) => update({ currency: e.target.value as CurrencyCode })}
-            className="rounded-lg border border-neutral-200 px-1.5 py-0.5 text-xs"
-            aria-label={T.currency}
-          >
-            {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
-          </select>
-        )}
-        <button
-          type="button"
-          onClick={() => update({ largeText: !settings.largeText })}
-          className={`rounded-lg border px-1.5 py-0.5 text-xs ${settings.largeText ? "border-brand text-brand" : "border-neutral-200"}`}
-          title={T.accessibleMode}
-        >A+</button>
-        <button
-          type="button"
-          onClick={() => update({ highContrast: !settings.highContrast })}
-          className={`rounded-lg border px-1.5 py-0.5 text-xs ${settings.highContrast ? "border-brand text-brand" : "border-neutral-200"}`}
-          title={T.accessibleMode}
-        >◐</button>
-      </div>
+      {/* Utility controls — quitado del top, ahora van encima del banner */}
 
       {/* Collapsed sticky header — visible after scrolling past banner */}
       {scrolled && (
         <div
           className="fixed left-0 right-0 z-30 mx-auto max-w-md"
-          style={{ top: "33px" }}
+          style={{ top: "0px" }}
         >
           <div
             className="flex items-center gap-3 px-4 py-2.5"
@@ -324,6 +290,32 @@ export default function MenuExperience({ restaurant, categories, products, table
           <img src={restaurant.brand.bannerUrl} alt="" className="h-full w-full object-cover" />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/10" />
+
+        {/* Idioma + moneda — esquina superior derecha del banner */}
+        <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5">
+          {availableLocales.length > 1 && (
+            <select
+              value={settings.locale}
+              onChange={(e) => update({ locale: e.target.value as typeof settings.locale })}
+              className="rounded-lg bg-black/40 backdrop-blur-sm border border-white/20 px-1.5 py-0.5 text-xs text-white"
+              aria-label={T.language}
+            >
+              {availableLocales.map((l) => (
+                <option key={l} value={l}>{LOCALE_FLAGS[l]} {LOCALE_LABELS[l]}</option>
+              ))}
+            </select>
+          )}
+          {caps.currencyConverter && (
+            <select
+              value={settings.currency}
+              onChange={(e) => update({ currency: e.target.value as CurrencyCode })}
+              className="rounded-lg bg-black/40 backdrop-blur-sm border border-white/20 px-1.5 py-0.5 text-xs text-white"
+              aria-label={T.currency}
+            >
+              {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+            </select>
+          )}
+        </div>
 
         {/* Centered logo */}
         {restaurant.brand.logoUrl && (
@@ -381,7 +373,7 @@ export default function MenuExperience({ restaurant, categories, products, table
       )}
 
       {/* Settings bar */}
-      <div className={`sticky z-20 ${scrolled ? "top-[73px]" : "top-[33px]"}`}>
+      <div className={`sticky z-20 ${scrolled ? "top-[40px]" : "top-0"}`}>
         {/* Row 1: mesa label (if any) */}
         {table && (
           <div className="flex items-center border-b bg-white/95 px-3 py-1 backdrop-blur">
