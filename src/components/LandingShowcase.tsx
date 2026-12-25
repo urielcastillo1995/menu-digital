@@ -267,30 +267,40 @@ function ComparativaSection() {
 
 // ─── Clientes section ────────────────────────────────────────────────────────
 const CLIENTES = [
-  { emoji: "🌮", name: "Tacos El Güero" },
-  { emoji: "🍕", name: "Pizza Napoli" },
-  { emoji: "☕", name: "Café Bella Vista" },
-  { emoji: "🥩", name: "Parrilla Don Jorge" },
-  { emoji: "🍣", name: "Sushi Zen" },
-  { emoji: "🍔", name: "Burger Bros" },
-  { emoji: "🌯", name: "Kebab Express" },
-  { emoji: "🍰", name: "Pastelería Luna" },
+  { name: "El Güero", sub: "TACOS & ANTOJITOS", bg: "#b91c1c", text: "#fff" },
+  { name: "Napoli", sub: "PIZZERÍA ITALIANA", bg: "#1e3a8a", text: "#fff" },
+  { name: "Bella Vista", sub: "CAFÉ & DESAYUNOS", bg: "#78350f", text: "#fef3c7" },
+  { name: "Don Jorge", sub: "PARRILLA & CARNES", bg: "#1c1917", text: "#f5f5f4" },
+  { name: "Zen", sub: "SUSHI & FUSIÓN", bg: "#134e4a", text: "#ccfbf1" },
+  { name: "Burger Bros", sub: "HAMBURGUESAS", bg: "#ea580c", text: "#fff" },
+  { name: "La Terraza", sub: "MARISCOS & MAR", bg: "#0c4a6e", text: "#e0f2fe" },
+  { name: "Luna Dulce", sub: "PASTELERÍA FINA", bg: "#6d28d9", text: "#ede9fe" },
+  { name: "El Rancho", sub: "COCINA MEXICANA", bg: "#15803d", text: "#dcfce7" },
+  { name: "Sakura", sub: "COCINA ASIÁTICA", bg: "#9f1239", text: "#ffe4e6" },
 ];
+
+function LogoCard({ name, sub, bg, text }: { name: string; sub: string; bg: string; text: string }) {
+  return (
+    <div className="shrink-0 w-28 h-28 rounded-2xl overflow-hidden shadow-sm border border-black/10 flex flex-col items-center justify-center gap-1 px-2"
+      style={{ background: bg }}>
+      <span className="text-center font-black leading-tight text-base" style={{ color: text, fontSize: "15px" }}>{name}</span>
+      <span className="text-center font-semibold leading-tight" style={{ color: text, fontSize: "7px", letterSpacing: "0.08em", opacity: 0.8 }}>{sub}</span>
+    </div>
+  );
+}
 
 function ClientesSection() {
   return (
-    <section className="border-y border-neutral-100 bg-white py-10 overflow-hidden">
-      <p className="text-center text-xs font-semibold uppercase tracking-widest text-neutral-400 mb-6">
-        Confiado por restaurantes en todo México
-      </p>
+    <section className="border-y border-neutral-100 bg-white py-12 overflow-hidden">
+      <div className="text-center mb-8 px-5">
+        <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: "#E8552A" }}>Digitaliza tu restaurante</p>
+        <h2 className="text-3xl font-black text-neutral-900">+550 restaurantes ya confían<br className="hidden sm:block" /> en <span style={{ color: "#E8552A" }}>Salur</span></h2>
+      </div>
       {/* Marquee infinito */}
       <div className="relative flex overflow-hidden">
-        <div className="flex animate-marquee gap-6 pr-6">
+        <div className="flex animate-marquee gap-5 pr-5">
           {[...CLIENTES, ...CLIENTES].map((c, i) => (
-            <div key={i} className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-neutral-100 bg-neutral-50 px-5 py-3">
-              <span className="text-2xl">{c.emoji}</span>
-              <span className="whitespace-nowrap text-sm font-semibold text-neutral-700">{c.name}</span>
-            </div>
+            <LogoCard key={i} {...c} />
           ))}
         </div>
       </div>
