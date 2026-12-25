@@ -265,6 +265,84 @@ function ComparativaSection() {
   );
 }
 
+// ─── Demo section ─────────────────────────────────────────────────────────────
+const DEMO_SLIDES = [
+  { src: "/screenshots/menu-mobile.webp",      label: "Menú digital interactivo", desc: "Tus clientes ven el menú desde su celular, con fotos y precios actualizados al instante." },
+  { src: "/screenshots/complementos.webp",     label: "Complementos y personalización", desc: "El cliente elige tamaño, extras y agrega notas a su pedido fácilmente." },
+  { src: "/screenshots/carrito.webp",          label: "Carrito de pedido", desc: "Resumen claro del pedido antes de confirmar. Sin confusiones ni errores." },
+  { src: "/screenshots/pedidos-vivo.webp",     label: "Pedidos en tiempo real", desc: "El restaurante ve cada pedido al instante en cocina o en caja." },
+  { src: "/screenshots/fidelizacion.webp",     label: "Tarjeta de fidelización", desc: "Tus clientes acumulan sellos y regresan solos." },
+  { src: "/screenshots/caja-pedidos.webp",     label: "Panel de caja", desc: "Gestiona todos los pedidos activos desde una sola pantalla." },
+];
+
+function DemoSection() {
+  const [current, setCurrent] = useState(0);
+  const slide = DEMO_SLIDES[current];
+
+  useEffect(() => {
+    const id = setInterval(() => setCurrent((c) => (c + 1) % DEMO_SLIDES.length), 3500);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <section className="mx-auto max-w-5xl px-5 pb-16">
+      <div className="text-center mb-10">
+        <span className="inline-block rounded-full bg-orange-50 px-4 py-1 text-xs font-bold text-orange-600 mb-3">Demo en vivo</span>
+        <h2 className="text-3xl font-black text-neutral-900">Mira cómo funciona</h2>
+        <p className="mt-2 text-sm text-neutral-500">Desde que el cliente escanea el QR hasta que el pedido llega a cocina</p>
+      </div>
+
+      <div className="flex flex-col lg:flex-row items-center gap-10">
+        {/* Phone mockup */}
+        <div className="shrink-0 relative mx-auto" style={{ width: 220 }}>
+          {/* Phone shell */}
+          <div className="relative rounded-[2.5rem] border-[6px] border-neutral-800 bg-neutral-800 shadow-2xl overflow-hidden" style={{ width: 220, height: 440 }}>
+            {/* Notch */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-neutral-800 rounded-b-xl z-10" />
+            {/* Screen */}
+            <div className="relative w-full h-full overflow-hidden bg-neutral-100">
+              {DEMO_SLIDES.map((s, i) => (
+                <img
+                  key={i}
+                  src={s.src}
+                  alt={s.label}
+                  className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+                  style={{ opacity: i === current ? 1 : 0 }}
+                />
+              ))}
+            </div>
+          </div>
+          {/* Dot indicators */}
+          <div className="flex justify-center gap-1.5 mt-4">
+            {DEMO_SLIDES.map((_, i) => (
+              <button key={i} onClick={() => setCurrent(i)}
+                className="w-2 h-2 rounded-full transition-all"
+                style={{ background: i === current ? "#E8552A" : "#d1d5db", transform: i === current ? "scale(1.3)" : "scale(1)" }} />
+            ))}
+          </div>
+        </div>
+
+        {/* Steps list */}
+        <div className="flex-1 space-y-3 w-full">
+          {DEMO_SLIDES.map((s, i) => (
+            <button key={i} onClick={() => setCurrent(i)}
+              className={`w-full text-left rounded-2xl px-5 py-4 border transition-all ${i === current ? "border-orange-200 bg-orange-50 shadow-sm" : "border-transparent bg-white hover:bg-neutral-50"}`}>
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-white"
+                  style={{ background: i === current ? "#E8552A" : "#d1d5db" }}>{i + 1}</span>
+                <div>
+                  <p className={`font-black text-sm ${i === current ? "text-neutral-900" : "text-neutral-500"}`}>{s.label}</p>
+                  {i === current && <p className="text-xs text-neutral-500 mt-0.5 leading-relaxed">{s.desc}</p>}
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ─── Clientes section ────────────────────────────────────────────────────────
 const LOGOS = [
   { src: "/logos/elena-fuentes.webp", alt: "Elena Fuentes Repostera" },
@@ -685,6 +763,9 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
           </div>
         </div>
       </section>
+
+      {/* ── Demo ── */}
+      <DemoSection />
 
       {/* ── Clientes ── */}
       <ClientesSection />
