@@ -75,7 +75,7 @@ export default function CompartirView({ name, slug, menuUrl }: { name: string; s
       {/* QR */}
       <div className="rounded-2xl bg-white p-5 shadow-sm space-y-4">
         <p className="font-semibold text-neutral-700">🔳 Código QR de tu menú</p>
-        <p className="text-xs text-neutral-500">Imprímelo y colócalo en tus mesas, mostrador o volantes para que tus clientes accedan al menú escaneando.</p>
+        <p className="text-xs text-neutral-500">Imprímelo y colócalo en tu mostrador, vitrina o volantes para que tus clientes vean tu menú escaneando. Para pedidos por mesa, usa los QR de la sección <strong>QR mesas</strong>.</p>
         {qrDataUrl ? (
           <div className="flex flex-col items-center gap-4">
             <div className="rounded-2xl border border-neutral-100 bg-white p-4 shadow-sm">
@@ -99,10 +99,11 @@ export default function CompartirView({ name, slug, menuUrl }: { name: string; s
       <div className="rounded-2xl border border-orange-100 bg-orange-50 p-4 space-y-1">
         <p className="text-sm font-semibold text-orange-700">💡 Tips para compartir</p>
         <ul className="text-xs text-orange-600 space-y-1 list-disc list-inside">
-          <li>Pega el QR en la puerta o mostrador para que lo vean al entrar.</li>
+          <li>Pega el QR en tu mostrador o vitrina para que los clientes lo escaneen al llegar.</li>
           <li>Súbelo a tus redes sociales con el enlace directo.</li>
-          <li>Inclúyelo en tu menú físico o tarjetas de presentación.</li>
+          <li>Inclúyelo en volantes o tarjetas de presentación.</li>
           <li>Mándalo por WhatsApp a tus clientes frecuentes.</li>
+          <li>Para QR por mesa con pedidos, ve a la sección <strong>QR mesas</strong>.</li>
         </ul>
       </div>
     </div>
