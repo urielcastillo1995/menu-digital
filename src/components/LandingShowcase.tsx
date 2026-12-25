@@ -265,6 +265,40 @@ function ComparativaSection() {
   );
 }
 
+// ─── Garantía section ────────────────────────────────────────────────────────
+const GARANTIA_ITEMS = [
+  { icon: "🎁", title: "14 días gratis", desc: "Prueba todo sin pagar nada. Sin tarjeta de crédito requerida." },
+  { icon: "🔓", title: "Cancela cuando quieras", desc: "Sin permanencia ni penalización. Cancelas en un clic." },
+  { icon: "💳", title: "Sin cargos ocultos", desc: "El precio que ves es el que pagas. Nada más." },
+  { icon: "🛟", title: "Soporte incluido", desc: "Asesoría y soporte técnico en español sin costo adicional." },
+];
+
+function GarantiaSection() {
+  return (
+    <section className="mx-auto max-w-5xl px-5 pb-16">
+      <div className="rounded-3xl border border-emerald-100 bg-emerald-50 px-8 py-10">
+        <div className="text-center mb-8">
+          <span className="text-4xl">🛡️</span>
+          <h2 className="mt-2 text-2xl font-black text-neutral-900">Nuestra garantía</h2>
+          <p className="mt-1 text-sm text-neutral-500">Cero riesgo. Empieza con confianza.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {GARANTIA_ITEMS.map((item) => (
+            <div key={item.title} className="flex flex-col items-center rounded-2xl bg-white px-5 py-6 text-center shadow-sm">
+              <span className="text-3xl mb-3">{item.icon}</span>
+              <h3 className="font-black text-neutral-900 text-sm mb-1">{item.title}</h3>
+              <p className="text-xs text-neutral-500 leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 text-center text-xs text-neutral-400">
+          Al terminar tu prueba gratuita, solo continúas si tú decides hacerlo. Nunca te cobramos automáticamente sin aviso.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 // ─── Urgency bar ─────────────────────────────────────────────────────────────
 function UrgencyBar() {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, mins: 0, secs: 0 });
@@ -679,6 +713,9 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
 
       {/* ── Comparativa ── */}
       <ComparativaSection />
+
+      {/* ── Garantía ── */}
+      <GarantiaSection />
 
       {/* ── CTA final ── */}
       <section className="mx-auto max-w-2xl px-5 pb-20 text-center">
