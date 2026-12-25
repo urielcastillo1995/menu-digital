@@ -267,76 +267,107 @@ function ComparativaSection() {
 
 // ─── Demo section ─────────────────────────────────────────────────────────────
 const DEMO_SLIDES = [
-  { src: "/screenshots/menu-mobile.webp",      label: "Menú digital interactivo", desc: "Tus clientes ven el menú desde su celular, con fotos y precios actualizados al instante." },
-  { src: "/screenshots/complementos.webp",     label: "Complementos y personalización", desc: "El cliente elige tamaño, extras y agrega notas a su pedido fácilmente." },
-  { src: "/screenshots/carrito.webp",          label: "Carrito de pedido", desc: "Resumen claro del pedido antes de confirmar. Sin confusiones ni errores." },
-  { src: "/screenshots/pedidos-vivo.webp",     label: "Pedidos en tiempo real", desc: "El restaurante ve cada pedido al instante en cocina o en caja." },
-  { src: "/screenshots/fidelizacion.webp",     label: "Tarjeta de fidelización", desc: "Tus clientes acumulan sellos y regresan solos." },
-  { src: "/screenshots/caja-pedidos.webp",     label: "Panel de caja", desc: "Gestiona todos los pedidos activos desde una sola pantalla." },
+  { src: "/screenshots/menu-mobile.webp",   device: "phone" as const, label: "Menú digital interactivo",       desc: "Tus clientes ven el menú desde su celular, con fotos y precios actualizados al instante." },
+  { src: "/screenshots/complementos.webp",  device: "phone" as const, label: "Complementos y personalización", desc: "El cliente elige tamaño, extras y agrega notas a su pedido fácilmente." },
+  { src: "/screenshots/carrito.webp",       device: "phone" as const, label: "Carrito de pedido",              desc: "Resumen claro del pedido antes de confirmar. Sin confusiones ni errores." },
+  { src: "/screenshots/pedidos-vivo.webp",  device: "mac"   as const, label: "Pedidos en tiempo real",         desc: "El restaurante ve cada pedido al instante en cocina o en caja." },
+  { src: "/screenshots/fidelizacion.webp",  device: "mac"   as const, label: "Tarjeta de fidelización",        desc: "Tus clientes acumulan sellos y regresan solos." },
+  { src: "/screenshots/caja-pedidos.webp",  device: "mac"   as const, label: "Panel de caja",                  desc: "Gestiona todos los pedidos activos desde una sola pantalla." },
 ];
 
 function DemoSection() {
   const [current, setCurrent] = useState(0);
-  const slide = DEMO_SLIDES[current];
 
   useEffect(() => {
-    const id = setInterval(() => setCurrent((c) => (c + 1) % DEMO_SLIDES.length), 3500);
+    const id = setInterval(() => setCurrent((c) => (c + 1) % DEMO_SLIDES.length), 3800);
     return () => clearInterval(id);
   }, []);
 
+  const activeDevice = DEMO_SLIDES[current].device;
+  // Last phone/mac src shown
+  const phoneSrc = [...DEMO_SLIDES].reverse().find((s, i, a) => {
+    const idx = DEMO_SLIDES.length - 1 - i;
+    return DEMO_SLIDES[idx].device === "phone" && idx <= current;
+  })?.src ?? DEMO_SLIDES[0].src;
+  const macSrc = [...DEMO_SLIDES].slice(0, current + 1).reverse().find(s => s.device === "mac")?.src
+    ?? DEMO_SLIDES[3].src;
+
   return (
-    <section className="mx-auto max-w-5xl px-5 pb-16">
+    <section className="mx-auto max-w-6xl px-5 pb-16">
       <div className="text-center mb-10">
         <span className="inline-block rounded-full bg-orange-50 px-4 py-1 text-xs font-bold text-orange-600 mb-3">Demo en vivo</span>
         <h2 className="text-3xl font-black text-neutral-900">Mira cómo funciona</h2>
         <p className="mt-2 text-sm text-neutral-500">Desde que el cliente escanea el QR hasta que el pedido llega a cocina</p>
       </div>
 
-      <div className="flex flex-col lg:flex-row items-center gap-10">
-        {/* Phone mockup */}
-        <div className="shrink-0 relative mx-auto" style={{ width: 220 }}>
-          {/* Phone shell */}
-          <div className="relative rounded-[2.5rem] border-[6px] border-neutral-800 bg-neutral-800 shadow-2xl overflow-hidden" style={{ width: 220, height: 440 }}>
-            {/* Notch */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-neutral-800 rounded-b-xl z-10" />
-            {/* Screen */}
-            <div className="relative w-full h-full overflow-hidden bg-neutral-100">
-              {DEMO_SLIDES.map((s, i) => (
-                <img
-                  key={i}
-                  src={s.src}
-                  alt={s.label}
-                  className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
-                  style={{ opacity: i === current ? 1 : 0 }}
-                />
-              ))}
+      <div className="flex flex-col lg:flex-row items-center gap-8">
+
+        {/* ── Mockups ── */}
+        <div className="shrink-0 flex items-end gap-4 justify-center">
+
+          {/* Phone */}
+          <div className="transition-all duration-500" style={{ opacity: activeDevice === "phone" ? 1 : 0.35, transform: activeDevice === "phone" ? "scale(1)" : "scale(0.93)" }}>
+            <div className="relative rounded-[2rem] border-[5px] border-neutral-800 bg-neutral-800 shadow-2xl overflow-hidden" style={{ width: 170, height: 340 }}>
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-14 h-4 bg-neutral-800 rounded-b-xl z-10" />
+              <div className="relative w-full h-full overflow-hidden bg-neutral-100">
+                {DEMO_SLIDES.filter(s => s.device === "phone").map((s, i) => (
+                  <img key={i} src={s.src} alt={s.label}
+                    className="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
+                    style={{ opacity: s.src === phoneSrc ? 1 : 0 }} />
+                ))}
+              </div>
             </div>
+            <p className="text-center text-[10px] text-neutral-400 mt-2 font-semibold tracking-wide">CLIENTE</p>
           </div>
-          {/* Dot indicators */}
-          <div className="flex justify-center gap-1.5 mt-4">
-            {DEMO_SLIDES.map((_, i) => (
-              <button key={i} onClick={() => setCurrent(i)}
-                className="w-2 h-2 rounded-full transition-all"
-                style={{ background: i === current ? "#E8552A" : "#d1d5db", transform: i === current ? "scale(1.3)" : "scale(1)" }} />
-            ))}
+
+          {/* MacBook */}
+          <div className="transition-all duration-500" style={{ opacity: activeDevice === "mac" ? 1 : 0.35, transform: activeDevice === "mac" ? "scale(1)" : "scale(0.93)" }}>
+            {/* Screen */}
+            <div className="relative rounded-t-xl border-[5px] border-b-0 border-neutral-700 bg-neutral-700 shadow-2xl overflow-hidden" style={{ width: 300, height: 190 }}>
+              <div className="absolute top-1.5 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-neutral-500 z-10" />
+              <div className="relative w-full h-full overflow-hidden bg-white mt-2">
+                {DEMO_SLIDES.filter(s => s.device === "mac").map((s, i) => (
+                  <img key={i} src={s.src} alt={s.label}
+                    className="absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-700"
+                    style={{ opacity: s.src === macSrc ? 1 : 0 }} />
+                ))}
+              </div>
+            </div>
+            {/* Base */}
+            <div className="h-3 rounded-b-sm" style={{ background: "#4b5563", width: 300 }} />
+            <div className="mx-auto h-1.5 rounded-b-xl" style={{ background: "#6b7280", width: 240 }} />
+            <p className="text-center text-[10px] text-neutral-400 mt-2 font-semibold tracking-wide">RESTAURANTE</p>
           </div>
         </div>
 
-        {/* Steps list */}
-        <div className="flex-1 space-y-3 w-full">
+        {/* Steps */}
+        <div className="flex-1 space-y-2.5 w-full">
           {DEMO_SLIDES.map((s, i) => (
             <button key={i} onClick={() => setCurrent(i)}
-              className={`w-full text-left rounded-2xl px-5 py-4 border transition-all ${i === current ? "border-orange-200 bg-orange-50 shadow-sm" : "border-transparent bg-white hover:bg-neutral-50"}`}>
+              className={`w-full text-left rounded-2xl px-5 py-3.5 border transition-all ${i === current ? "border-orange-200 bg-orange-50 shadow-sm" : "border-transparent bg-white hover:bg-neutral-50"}`}>
               <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-white"
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black text-white"
                   style={{ background: i === current ? "#E8552A" : "#d1d5db" }}>{i + 1}</span>
                 <div>
-                  <p className={`font-black text-sm ${i === current ? "text-neutral-900" : "text-neutral-500"}`}>{s.label}</p>
+                  <div className="flex items-center gap-2">
+                    <p className={`font-black text-sm ${i === current ? "text-neutral-900" : "text-neutral-500"}`}>{s.label}</p>
+                    <span className="text-[10px] rounded-full px-2 py-0.5 font-semibold" style={{ background: s.device === "phone" ? "#dbeafe" : "#dcfce7", color: s.device === "phone" ? "#1d4ed8" : "#15803d" }}>
+                      {s.device === "phone" ? "📱 Cliente" : "💻 Admin"}
+                    </span>
+                  </div>
                   {i === current && <p className="text-xs text-neutral-500 mt-0.5 leading-relaxed">{s.desc}</p>}
                 </div>
               </div>
             </button>
           ))}
+          {/* Dots */}
+          <div className="flex gap-1.5 pt-1">
+            {DEMO_SLIDES.map((_, i) => (
+              <button key={i} onClick={() => setCurrent(i)}
+                className="w-2 h-2 rounded-full transition-all"
+                style={{ background: i === current ? "#E8552A" : "#d1d5db", transform: i === current ? "scale(1.4)" : "scale(1)" }} />
+            ))}
+          </div>
         </div>
       </div>
     </section>
