@@ -294,7 +294,6 @@ function ClientesSection() {
           ))}
         </div>
       </div>
-      <p className="text-center text-[11px] text-neutral-300 mt-4">* Logos de ejemplo — se actualizan con clientes reales</p>
     </section>
   );
 }
