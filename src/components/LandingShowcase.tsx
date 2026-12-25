@@ -203,6 +203,77 @@ function CocinaSection() {
 }
 
 /* ─── MAIN COMPONENT ─── */
+// ─── Lead capture form ───────────────────────────────────────────────────────
+function LeadForm() {
+  const [form, setForm] = useState({ name: "", whatsapp: "", restaurant_name: "", city: "" });
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [waNumber, setWaNumber] = useState("");
+
+  useEffect(() => {
+    fetch("/api/platform").then((r) => r.json()).then((d) => setWaNumber(d.settings?.support_whatsapp ?? "")).catch(() => {});
+  }, []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.name || !form.whatsapp || !form.restaurant_name) return;
+    setSending(true);
+    await fetch("/api/leads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    }).catch(() => {});
+    setSending(false);
+    setSent(true);
+    // Abrir WhatsApp con los datos
+    if (waNumber) {
+      const msg = `¡Hola! Me interesa conocer el menú digital para mi restaurante 🍽️\n\n👤 Nombre: ${form.name}\n📱 WhatsApp: ${form.whatsapp}\n🍴 Restaurante: ${form.restaurant_name}${form.city ? `\n📍 Ciudad: ${form.city}` : ""}`;
+      window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+  }
+
+  if (sent) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-6 text-center">
+        <div className="text-5xl">🎉</div>
+        <p className="font-black text-neutral-800 text-lg">¡Listo! En breve te contactamos</p>
+        <p className="text-sm text-neutral-500">Revisa tu WhatsApp, te enviaremos la demo de tu menú personalizado.</p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="text-xs font-semibold text-neutral-500">Tu nombre *</label>
+          <input required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            placeholder="Ej. Carlos Martínez" className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-sm focus:border-orange-300 focus:outline-none" />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-neutral-500">WhatsApp *</label>
+          <input required type="tel" value={form.whatsapp} onChange={(e) => setForm((f) => ({ ...f, whatsapp: e.target.value.replace(/\D/g, "") }))}
+            placeholder="521XXXXXXXXXX" className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-sm focus:border-orange-300 focus:outline-none" />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-neutral-500">Nombre de tu restaurante *</label>
+          <input required value={form.restaurant_name} onChange={(e) => setForm((f) => ({ ...f, restaurant_name: e.target.value }))}
+            placeholder="Ej. Tacos El Güero" className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-sm focus:border-orange-300 focus:outline-none" />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-neutral-500">Ciudad</label>
+          <input value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
+            placeholder="Ej. Culiacán" className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2.5 text-sm focus:border-orange-300 focus:outline-none" />
+        </div>
+      </div>
+      <button type="submit" disabled={sending} className="w-full rounded-full py-3 font-bold text-white disabled:opacity-60 transition" style={{ background: "#E8552A" }}>
+        {sending ? "Enviando…" : "Quiero ver mi demo gratis →"}
+      </button>
+      <p className="text-center text-xs text-neutral-400">Sin compromiso · Te contactamos en menos de 24 h</p>
+    </form>
+  );
+}
+
 // ─── FAQ accordion ───────────────────────────────────────────────────────────
 function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
@@ -436,6 +507,18 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
             </Link>
             <p className="mt-2 text-xs text-center text-neutral-400">Sin tarjeta requerida · Cancela cuando quieras</p>
           </div>
+        </div>
+      </section>
+
+      {/* ── Formulario de contacto rápido ── */}
+      <section className="mx-auto max-w-2xl px-5 pb-16">
+        <div className="rounded-3xl border-2 border-orange-100 bg-white px-8 py-10 shadow-sm">
+          <div className="text-center mb-6">
+            <span className="inline-block rounded-full bg-orange-50 px-4 py-1 text-xs font-bold text-orange-600 mb-3">¿Te interesa?</span>
+            <h2 className="text-2xl font-black text-neutral-900">Recibe una demostración gratis</h2>
+            <p className="mt-1 text-sm text-neutral-500">Déjanos tus datos y te mostramos cómo quedaría <strong>el menú de tu restaurante</strong>.</p>
+          </div>
+          <LeadForm />
         </div>
       </section>
 
