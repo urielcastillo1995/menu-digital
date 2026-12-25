@@ -52,22 +52,27 @@ export default function AdminShell({
                 {branches.length > 1 && <span className="text-[10px] text-neutral-400">▾</span>}
               </button>
               {showBranches && branches.length > 1 && (
-                <div className="absolute left-0 top-full z-50 mt-1 min-w-[200px] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-lg">
+                <div className="absolute left-0 top-full z-50 mt-1 min-w-[220px] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-lg">
                   <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-neutral-400">Sucursales</p>
                   {branches.map((b) => (
-                    <a
+                    <button
                       key={b.id}
-                      href={`/admin?branch=${b.slug}`}
-                      className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-neutral-50"
-                      onClick={() => setShowBranches(false)}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-neutral-50"
+                      onClick={async () => {
+                        setShowBranches(false);
+                        if (b.slug === slug) return;
+                        await fetch("/api/admin/switch-branch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: b.id }) });
+                        window.location.href = "/admin";
+                      }}
                     >
                       <span className={b.slug === slug ? "text-orange-500" : "text-neutral-300"}>●</span>
-                      {b.name}
-                    </a>
+                      <span className="flex-1 text-left">{b.name}</span>
+                      {b.slug === slug && <span className="text-[10px] text-orange-400">actual</span>}
+                    </button>
                   ))}
                   <div className="border-t border-neutral-100 p-2">
-                    <a href="/admin/brand?tab=sucursales" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-neutral-500 hover:bg-neutral-50">
-                      + Agregar sucursal
+                    <a href="/admin/sucursales" className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-neutral-500 hover:bg-neutral-50">
+                      🏢 Ver todas las sucursales
                     </a>
                   </div>
                 </div>
