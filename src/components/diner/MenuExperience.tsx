@@ -20,6 +20,9 @@ import { LOCALES } from "@/lib/types";
 import MenuFooter from "./MenuFooter";
 import { CarouselH } from "./CarouselH";
 import { Carousel3D } from "./Carousel3D";
+import BranchSwitcher from "./BranchSwitcher";
+
+interface BranchInfo { id: string; name: string; slug: string; address?: string; }
 
 interface Props {
   restaurant: Restaurant;
@@ -28,6 +31,7 @@ interface Props {
   table?: string;
   newRound?: boolean;
   menu: ResolvedMenu;
+  branches?: BranchInfo[];
   caps: {
     video: boolean;
     maxLanguages: number;
@@ -36,7 +40,7 @@ interface Props {
   };
 }
 
-export default function MenuExperience({ restaurant, categories, products, table, newRound, menu, caps }: Props) {
+export default function MenuExperience({ restaurant, categories, products, table, newRound, menu, branches = [], caps }: Props) {
   const slug = restaurant.slug;
   const [showNewRound, setShowNewRound] = useState(Boolean(newRound));
   const { settings, update, toggleFavorite, loaded } = useSettings(slug, {
@@ -349,6 +353,17 @@ export default function MenuExperience({ restaurant, categories, products, table
           </div>
         </div>
       </div>
+
+      {/* Branch switcher — solo si hay más de una sucursal */}
+      {branches.length > 0 && (
+        <div className="mx-3 mt-2 flex items-center gap-2 flex-wrap">
+          <BranchSwitcher
+            currentName={restaurant.name}
+            branches={branches}
+            isOpen={openNow ?? true}
+          />
+        </div>
+      )}
 
       {/* Promo carousel */}
       <PromoCarousel images={restaurant.brand.promos ?? []} />

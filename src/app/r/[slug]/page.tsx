@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getRestaurantBySlug, getCategories, getProducts } from "@/lib/data";
+import { getRestaurantBySlug, getCategories, getProducts, getBranches } from "@/lib/data";
 import { planCaps } from "@/lib/plans";
 import { resolveMenu } from "@/lib/tags";
 import { t } from "@/lib/i18n";
@@ -34,10 +34,16 @@ export default async function RestaurantPage({
   const restaurant = await getRestaurantBySlug(slug);
   if (!restaurant || !restaurant.active) notFound();
 
-  const [allCategories, allProducts] = await Promise.all([
+  const ownerId = restaurant.ownerId ?? restaurant.id;
+  const [allCategories, allProducts, allBranches] = await Promise.all([
     getCategories(restaurant.id),
     getProducts(restaurant.id),
+    getBranches(ownerId),
   ]);
+  // Solo pasar sucursales activas distintas a la actual
+  const branches = allBranches
+    .filter((b) => b.active && b.id !== restaurant.id)
+    .map((b) => ({ id: b.id, name: b.name, slug: b.slug, address: b.address }));
 
   // Hide categories/products the admin marked as not visible.
   const categories = allCategories.filter((c) => c.visible !== false);
@@ -54,6 +60,7 @@ export default async function RestaurantPage({
       table={mesa}
       newRound={Boolean(nuevaRonda)}
       menu={resolveMenu(restaurant.brand)}
+      branches={branches}
       caps={{
         video: caps.video,
         maxLanguages: caps.maxLanguages,
