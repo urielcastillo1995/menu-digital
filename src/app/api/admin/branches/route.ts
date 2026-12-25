@@ -32,6 +32,30 @@ export async function POST(req: Request) {
   return NextResponse.json({ branch });
 }
 
+export async function DELETE(req: Request) {
+  const session = await requireAccess("brand");
+  const { restaurantId } = await req.json();
+  if (!restaurantId) return NextResponse.json({ error: "restaurantId requerido" }, { status: 400 });
+
+  const ownerId = await getOwnerId(session);
+  if (!ownerId) return NextResponse.json({ error: "unauthorized" }, { status: 403 });
+
+  // Verificar que la sucursal a eliminar pertenece al mismo owner
+  const admin = await getSupabaseAdmin();
+  const { data: target } = await admin!.from("restaurants").select("id, owner_id").eq("id", restaurantId).single();
+  if (!target) return NextResponse.json({ error: "sucursal no encontrada" }, { status: 404 });
+
+  const targetOwner = target.owner_id ?? restaurantId;
+  if (targetOwner !== ownerId) return NextResponse.json({ error: "unauthorized" }, { status: 403 });
+
+  // No permitir eliminar la sucursal activa de la sesión actual
+  const currentId = await resolveRestaurantId(session);
+  if (restaurantId === currentId) return NextResponse.json({ error: "No puedes eliminar la sucursal que estás administrando" }, { status: 400 });
+
+  await admin!.from("restaurants").delete().eq("id", restaurantId);
+  return NextResponse.json({ ok: true });
+}
+
 async function getOwnerId(session: Awaited<ReturnType<typeof requireAccess>>): Promise<string | null> {
   const rid = await resolveRestaurantId(session);
   if (!rid) return null;

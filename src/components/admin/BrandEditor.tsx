@@ -616,6 +616,7 @@ function BranchesTab({ currentSlug, baseCurrency }: { currentSlug?: string; base
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
   // Opciones de copia
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [copyFrom, setCopyFrom] = useState<string>("");
   const [copyBrand, setCopyBrand] = useState(true);
   const [copyMenu, setCopyMenu] = useState(true);
@@ -676,6 +677,26 @@ function BranchesTab({ currentSlug, baseCurrency }: { currentSlug?: string; base
             <div className="flex items-center gap-2">
               {b.slug === currentSlug && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-600">ACTUAL</span>}
               <a href={`/r/${b.slug}`} target="_blank" className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-50">Ver menú ↗</a>
+              {b.slug !== currentSlug && (
+                <button
+                  onClick={async () => {
+                    if (!confirm(`¿Eliminar la sucursal "${b.name}"? Esta acción no se puede deshacer.`)) return;
+                    setDeleting(b.id);
+                    const res = await fetch("/api/admin/branches", {
+                      method: "DELETE",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ restaurantId: b.id }),
+                    });
+                    setDeleting(null);
+                    if (res.ok) setBranches((prev) => prev.filter((x) => x.id !== b.id));
+                    else { const d = await res.json(); alert(d.error ?? "Error al eliminar"); }
+                  }}
+                  disabled={deleting === b.id}
+                  className="rounded-lg border border-red-200 px-3 py-1.5 text-xs text-red-500 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {deleting === b.id ? "…" : "Eliminar"}
+                </button>
+              )}
             </div>
           </div>
         ))}
