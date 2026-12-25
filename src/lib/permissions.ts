@@ -16,6 +16,7 @@ export const SECTIONS = [
   { key: "tags", href: "/admin/tags", label: "Etiquetas", icon: "🏷️" },
   { key: "preview", href: "/admin/preview", label: "Vista previa", icon: "👀" },
   { key: "qr", href: "/admin/qr", label: "QR mesas", icon: "🔳" },
+  { key: "compartir", href: "/admin/compartir", label: "Compartir", icon: "📲" },
   { key: "brand", href: "/admin/brand", label: "Marca", icon: "🎨" },
   { key: "analytics", href: "/admin/analytics", label: "Analítica", icon: "📈" },
   { key: "loyalty", href: "/admin/loyalty", label: "Fidelización", icon: "⭐" },
