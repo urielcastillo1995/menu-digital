@@ -205,7 +205,7 @@ function CocinaSection() {
 /* ─── MAIN COMPONENT ─── */
 // ─── Comparativa section ─────────────────────────────────────────────────────
 const COMPARATIVA_ROWS = [
-  { feature: "Precio mensual",         fisico: "$300–600 impresión", otras: "$500–1,500/mes", salur: "$350/mes" },
+  { feature: "Precio mensual",         fisico: "$300–600 impresión", otras: "$500–1,500/mes", salur: "$350/mes ✦" },
   { feature: "Pedidos desde el celular", fisico: false, otras: true, salur: true },
   { feature: "QR por mesa",            fisico: false, otras: "Algunos", salur: true },
   { feature: "Para llevar / Recoger",  fisico: false, otras: "Algunos", salur: true },
@@ -240,7 +240,7 @@ function ComparativaSection() {
               <th className="px-4 py-4 text-center text-xs font-semibold text-neutral-400">Otras apps</th>
               <th className="px-4 py-4 text-center text-xs font-black" style={{ color: "#E8552A" }}>
                 <span className="inline-flex flex-col items-center gap-0.5">
-                  <span>Menú Digital</span>
+                  <span>Salur</span>
                   <span className="rounded-full px-2 py-0.5 text-[10px] text-white" style={{ background: "#E8552A" }}>Recomendado</span>
                 </span>
               </th>
@@ -484,7 +484,7 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
       <UrgencyBar />
       {/* Nav */}
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-        <span className="text-lg font-black tracking-tight">🍽️ MenuDigital</span>
+        <span className="text-lg font-black tracking-tight">🍽️ Salur</span>
         <nav className="flex items-center gap-3 text-sm">
           <Link href="/admin/login" className="text-neutral-600 hover:text-neutral-900">Panel</Link>
           {demoSlug && (
@@ -565,7 +565,7 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
         <div className="mt-6 rounded-3xl border-2 bg-white text-left" style={{ borderColor: "#E8552A" }}>
           {/* Header */}
           <div className="rounded-t-3xl px-8 py-6 text-center" style={{ background: "#E8552A" }}>
-            <div className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white mb-2">MenuDigital Pro</div>
+            <div className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold text-white mb-2">Salur Pro</div>
             <div className="flex items-end justify-center gap-4">
               <div>
                 <p className="text-xs text-white/70 mb-0.5">Mensual</p>
@@ -692,7 +692,7 @@ export default function LandingShowcase({ demoSlug }: { demoSlug?: string }) {
       </section>
 
       <footer className="border-t py-8 text-center text-xs text-neutral-400">
-        MenuDigital · Todo lo que necesitas para digitalizar tu restaurante
+        Salur · Todo lo que necesitas para digitalizar tu restaurante
       </footer>
 
       {/* ── WhatsApp flotante ── */}
