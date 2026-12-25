@@ -615,6 +615,14 @@ function BranchesTab({ currentSlug, baseCurrency }: { currentSlug?: string; base
   const [newSlug, setNewSlug] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  // Opciones de copia
+  const [copyFrom, setCopyFrom] = useState<string>("");
+  const [copyBrand, setCopyBrand] = useState(true);
+  const [copyMenu, setCopyMenu] = useState(true);
+  const [copyOrders, setCopyOrders] = useState(false);
+  const [copyLoyalty, setCopyLoyalty] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copyDone, setCopyDone] = useState(false);
   const router = useRouter();
 
   useState(() => {
@@ -626,14 +634,30 @@ function BranchesTab({ currentSlug, baseCurrency }: { currentSlug?: string; base
     setCreating(true); setError("");
     const res = await fetch("/api/admin/branches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: newName, slug: newSlug, baseCurrency }) });
     const data = await res.json();
+    if (!res.ok) { setCreating(false); setError(data.error ?? "Error al crear sucursal"); return; }
+    const newBranch = data.branch;
+    setBranches((prev) => [...prev, newBranch]);
+
+    // Copiar ajustes si se seleccionó una fuente
+    if (copyFrom && (copyBrand || copyMenu || copyOrders || copyLoyalty)) {
+      setCopying(true);
+      await fetch("/api/admin/copy-branch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sourceId: copyFrom, targetId: newBranch.id, copyBrand, copyMenu, copyOrders, copyLoyalty }),
+      });
+      setCopying(false);
+      setCopyDone(true);
+    }
+
     setCreating(false);
-    if (!res.ok) { setError(data.error ?? "Error al crear sucursal"); return; }
-    setBranches((prev) => [...prev, data.branch]);
-    setShowForm(false); setNewName(""); setNewSlug("");
+    setShowForm(false); setNewName(""); setNewSlug(""); setCopyFrom(""); setCopyDone(false);
     router.refresh();
   }
 
   if (!loaded) return <div className="py-8 text-center text-sm text-neutral-400">Cargando sucursales…</div>;
+
+  const otherBranches = branches.filter((b) => b.slug !== currentSlug);
 
   return (
     <div className="space-y-4">
@@ -662,13 +686,15 @@ function BranchesTab({ currentSlug, baseCurrency }: { currentSlug?: string; base
           + Agregar nueva sucursal
         </button>
       ) : (
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-3">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-4">
           <p className="font-semibold text-neutral-800">Nueva sucursal</p>
+
           <div>
             <label className="text-xs font-medium text-neutral-500">Nombre de la sucursal</label>
             <input value={newName} onChange={(e) => { setNewName(e.target.value); if (!newSlug) setNewSlug(e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "")); }}
               placeholder="Ej: Juchutan Norte" className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm" />
           </div>
+
           <div>
             <label className="text-xs font-medium text-neutral-500">Identificador (URL)</label>
             <div className="mt-1 flex items-center gap-1 rounded-xl border border-neutral-200 px-3 py-2 text-sm">
@@ -676,14 +702,52 @@ function BranchesTab({ currentSlug, baseCurrency }: { currentSlug?: string; base
               <input value={newSlug} onChange={(e) => setNewSlug(e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, ""))}
                 placeholder="juchutan-norte" className="flex-1 outline-none" />
             </div>
-            <p className="mt-1 text-[11px] text-neutral-400">Solo letras, números y guiones. Ej: juchutan-norte</p>
+            <p className="mt-1 text-[11px] text-neutral-400">Solo letras, números y guiones.</p>
           </div>
+
+          {/* Sección de copia */}
+          {otherBranches.length > 0 && (
+            <div className="rounded-xl border border-neutral-100 bg-neutral-50 p-4 space-y-3">
+              <div>
+                <label className="text-xs font-medium text-neutral-600">📋 Copiar desde otra sucursal (opcional)</label>
+                <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} className="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm">
+                  <option value="">— Empezar desde cero —</option>
+                  {otherBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
+
+              {copyFrom && (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-medium uppercase tracking-widest text-neutral-400">¿Qué deseas copiar?</p>
+                  {[
+                    { key: "brand", label: "🎨 Ajustes de marca", hint: "Colores, logo, banner, tipografía, horarios", value: copyBrand, set: setCopyBrand },
+                    { key: "menu", label: "🍽️ Carta completa", hint: "Categorías y todos los productos", value: copyMenu, set: setCopyMenu },
+                    { key: "orders", label: "🛒 Configuración de pedidos", hint: "Tipos habilitados, propinas, domicilio", value: copyOrders, set: setCopyOrders },
+                    { key: "loyalty", label: "⭐ Fidelización", hint: "Configuración de tarjeta de sellos", value: copyLoyalty, set: setCopyLoyalty },
+                  ].map((opt) => (
+                    <label key={opt.key} className="flex items-start gap-3 cursor-pointer">
+                      <input type="checkbox" checked={opt.value} onChange={(e) => opt.set(e.target.checked)} className="mt-0.5 h-4 w-4 rounded accent-orange-500" />
+                      <div>
+                        <p className="text-sm font-medium text-neutral-700">{opt.label}</p>
+                        <p className="text-xs text-neutral-400">{opt.hint}</p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {error && <p className="text-sm text-red-500">{error}</p>}
+          {copying && <p className="text-sm text-blue-600">Copiando ajustes… un momento</p>}
+          {copyDone && <p className="text-sm text-emerald-600">✓ Ajustes copiados correctamente</p>}
+
           <div className="flex gap-2 pt-1">
-            <button onClick={handleCreate} disabled={creating || !newName || !newSlug} className="rounded-xl bg-[#E8552A] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
-              {creating ? "Creando…" : "Crear sucursal"}
+            <button onClick={handleCreate} disabled={creating || copying || !newName || !newSlug}
+              className="rounded-xl bg-[#E8552A] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {creating ? "Creando…" : copying ? "Copiando…" : "Crear sucursal"}
             </button>
-            <button onClick={() => { setShowForm(false); setError(""); }} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-500 hover:bg-neutral-50">
+            <button onClick={() => { setShowForm(false); setError(""); setCopyFrom(""); }} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-500 hover:bg-neutral-50">
               Cancelar
             </button>
           </div>
