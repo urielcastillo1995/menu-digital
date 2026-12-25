@@ -335,6 +335,7 @@ export default function SuperAdminClient({ rows, mrr, arr, initialPlans }: Props
     kitchen_display: "👨‍🍳 Pantalla de cocina",
     carousel_3d: "🎠 Carrusel Arco 3D",
     carousel_h: "↔️ Carrusel horizontal",
+    branches: "🏢 Sucursales múltiples",
   };
   const ALL_FEATURES = Object.keys(FEATURE_LABELS) as RestaurantFeature[];
 

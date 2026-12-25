@@ -155,7 +155,8 @@ export type RestaurantFeature =
   | "promotions"
   | "kitchen_display"
   | "carousel_3d"
-  | "carousel_h";
+  | "carousel_h"
+  | "branches";
 
 export type CategoryLayout = "grid" | "list" | "carousel3d" | "carouselH";
 

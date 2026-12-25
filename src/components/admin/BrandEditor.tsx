@@ -169,6 +169,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
         <div className="flex overflow-x-auto scrollbar-hide gap-0">
           {TABS.filter((t) => {
             if (t.id === "marketing" && isBlocked("promotions")) return false;
+            if (t.id === "sucursales" && isBlocked("branches")) return false;
             return true;
           }).map((t) => (
             <button

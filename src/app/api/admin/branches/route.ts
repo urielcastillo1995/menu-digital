@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const session = await requireAccess("brand");
+  if (await isBranchesBlocked(session)) return NextResponse.json({ branches: [] });
   const ownerId = await getOwnerId(session);
   if (!ownerId) return NextResponse.json({ branches: [] });
   const branches = await getBranches(ownerId);
@@ -15,6 +16,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const session = await requireAccess("brand");
+  if (await isBranchesBlocked(session)) return NextResponse.json({ error: "Función no disponible" }, { status: 403 });
   const ownerId = await getOwnerId(session);
   if (!ownerId) return NextResponse.json({ error: "sin owner" }, { status: 400 });
 
@@ -54,6 +56,14 @@ export async function DELETE(req: Request) {
 
   await admin!.from("restaurants").delete().eq("id", restaurantId);
   return NextResponse.json({ ok: true });
+}
+
+async function isBranchesBlocked(session: Awaited<ReturnType<typeof requireAccess>>): Promise<boolean> {
+  const rid = await resolveRestaurantId(session);
+  if (!rid) return false;
+  const admin = await getSupabaseAdmin();
+  const { data } = await admin!.from("restaurants").select("blocked_features").eq("id", rid).single();
+  return (data?.blocked_features ?? []).includes("branches");
 }
 
 async function getOwnerId(session: Awaited<ReturnType<typeof requireAccess>>): Promise<string | null> {
