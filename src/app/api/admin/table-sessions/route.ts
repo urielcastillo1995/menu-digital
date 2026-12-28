@@ -57,14 +57,24 @@ export async function POST(req: NextRequest) {
         const db = getSupabaseAdmin();
         if (db) {
           // Get session mesa to find related orders
-          const { data: ts } = await db.from("table_sessions").select("mesa, restaurant_id").eq("id", sessionId).maybeSingle();
+          // Orders store table_label as "Mesa 101" or "Mesa 101 · Ronda N"
+          // but ts.mesa is the numeric id "101" — use like to match both.
+          const { data: ts } = await db.from("table_sessions").select("mesa, restaurant_id, order_ids").eq("id", sessionId).maybeSingle();
           if (ts) {
             const today = new Date(); today.setHours(0, 0, 0, 0);
-            await db.from("orders")
-              .update({ payment_method: paymentMethod })
-              .eq("restaurant_id", ts.restaurant_id)
-              .eq("table_label", ts.mesa)
-              .gte("created_at", today.toISOString());
+            // Match by order_ids first (most precise)
+            if (ts.order_ids?.length) {
+              await db.from("orders")
+                .update({ payment_method: paymentMethod })
+                .in("id", ts.order_ids);
+            } else {
+              // Fallback: match by table_label prefix
+              await db.from("orders")
+                .update({ payment_method: paymentMethod })
+                .eq("restaurant_id", ts.restaurant_id)
+                .like("table_label", `Mesa ${ts.mesa}%`)
+                .gte("created_at", today.toISOString());
+            }
           }
         }
       }
