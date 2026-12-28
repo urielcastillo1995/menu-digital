@@ -55,6 +55,11 @@ export default function InventoryView({ currency = "MXN" }: { currency?: Currenc
   const [editItem, setEditItem] = useState<InventoryItem | null>(null);
   const [showMovModal, setShowMovModal] = useState(false);
   const [movItem, setMovItem] = useState<InventoryItem | null>(null);
+  const [platformWa, setPlatformWa] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/admin/platform-settings").then((r) => r.json()).then((d) => setPlatformWa(d.support_whatsapp ?? null)).catch(() => {});
+  }, []);
 
   const fmt = (n: number) => formatMoney(n, currency);
 
@@ -115,6 +120,41 @@ export default function InventoryView({ currency = "MXN" }: { currency?: Currenc
           </div>
         ))}
       </div>
+
+      {/* Low stock / no stock alerts */}
+      {(lowStock > 0 || noStock > 0) && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2">
+          <p className="text-sm font-bold text-amber-800">⚠️ Productos que necesitan atención</p>
+          <ul className="space-y-1">
+            {items.filter((i) => i.stock <= 0).map((i) => (
+              <li key={i.id} className="flex items-center justify-between text-sm">
+                <span className="text-red-700 font-medium">🔴 {i.name} — <strong>Sin stock</strong></span>
+                <button onClick={() => { setMovItem(i); setShowMovModal(true); }}
+                  className="text-xs rounded-lg border border-red-300 px-2 py-0.5 text-red-700 hover:bg-red-100">
+                  + Entrada
+                </button>
+              </li>
+            ))}
+            {items.filter((i) => i.stock > 0 && i.stock <= i.min_stock).map((i) => (
+              <li key={i.id} className="flex items-center justify-between text-sm">
+                <span className="text-amber-700 font-medium">🟡 {i.name} — Stock bajo ({i.stock} {i.unit})</span>
+                <button onClick={() => { setMovItem(i); setShowMovModal(true); }}
+                  className="text-xs rounded-lg border border-amber-300 px-2 py-0.5 text-amber-700 hover:bg-amber-100">
+                  + Entrada
+                </button>
+              </li>
+            ))}
+          </ul>
+          {platformWa && (
+            <a
+              href={`https://wa.me/${platformWa.replace(/\D/g, "")}?text=${encodeURIComponent(`Hola, necesito apoyo con mi inventario. Tengo ${noStock} producto(s) sin stock y ${lowStock} con stock bajo.`)}`}
+              target="_blank" rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+              💬 Solicitar apoyo por WhatsApp
+            </a>
+          )}
+        </div>
+      )}
 
       {/* Tabs + actions */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
