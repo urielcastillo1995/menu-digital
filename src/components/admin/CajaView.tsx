@@ -193,6 +193,8 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [loadingExpected, setLoadingExpected] = useState(true);
+  const [activeTables, setActiveTables] = useState<string[]>([]);
+  const [pendingOrders, setPendingOrders] = useState(0);
 
   useEffect(() => {
     fetch("/api/admin/cash-cuts/expected" + (restaurantId ? `?restaurantId=${restaurantId}` : ""))
@@ -200,6 +202,28 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
       .then((d) => setExpectedCash(d.expectedCash ?? 0))
       .catch(() => setExpectedCash(0))
       .finally(() => setLoadingExpected(false));
+
+    // Check active tables
+    fetch("/api/admin/table-sessions")
+      .then((r) => r.json())
+      .then((d) => {
+        const active = (d.sessions ?? []).filter((s: { status: string; label: string }) =>
+          s.status === "open" || s.status === "seated"
+        );
+        setActiveTables(active.map((s: { label: string }) => s.label));
+      })
+      .catch(() => {});
+
+    // Check pending/preparing orders
+    fetch("/api/admin/orders/list")
+      .then((r) => r.json())
+      .then((d) => {
+        const open = (d.orders ?? []).filter((o: { status: string }) =>
+          ["pending", "pending_confirmation", "preparing"].includes(o.status)
+        );
+        setPendingOrders(open.length);
+      })
+      .catch(() => {});
   }, [restaurantId]);
 
   const counted = onlyTotal
@@ -324,6 +348,25 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
                   Subtotal: {fmt(MONEDAS.reduce((s, d) => s + d * (denoms[String(d)] || 0), 0))}
                 </p>
               </div>
+            </div>
+          )}
+
+          {/* Advertencias de mesas/pedidos abiertos */}
+          {(activeTables.length > 0 || pendingOrders > 0) && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-2">
+              <p className="text-sm font-bold text-amber-800">⚠️ Atención antes de cerrar</p>
+              {activeTables.length > 0 && (
+                <p className="text-sm text-amber-700">
+                  <strong>{activeTables.length} mesa{activeTables.length > 1 ? "s" : ""} activa{activeTables.length > 1 ? "s" : ""}:</strong>{" "}
+                  {activeTables.join(", ")}
+                </p>
+              )}
+              {pendingOrders > 0 && (
+                <p className="text-sm text-amber-700">
+                  <strong>{pendingOrders} pedido{pendingOrders > 1 ? "s" : ""} pendiente{pendingOrders > 1 ? "s" : ""}</strong> sin cobrar o en preparación.
+                </p>
+              )}
+              <p className="text-xs text-amber-600">Puedes continuar el corte, pero asegúrate de cobrar antes de cerrar.</p>
             </div>
           )}
 
