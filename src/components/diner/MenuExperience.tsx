@@ -43,6 +43,11 @@ interface Props {
 export default function MenuExperience({ restaurant, categories, products, table, newRound, menu, branches = [], caps }: Props) {
   const slug = restaurant.slug;
   const [showNewRound, setShowNewRound] = useState(Boolean(newRound));
+  const [showBill, setShowBill] = useState(false);
+  const [bill, setBill] = useState<null | { total: number; people: { eater: string; subtotal: number; lines: { name: string; qty: number; unitPrice: number }[] }[]; restaurant: { name: string; slug: string; currency: string; transfer?: { bank?: string; clabe?: string; holder?: string } | null; payments?: { transfer?: boolean; card?: boolean } | null } }>(null);
+  const [billLoading, setBillLoading] = useState(false);
+  const [billPayMethod, setBillPayMethod] = useState<"cash" | "card" | "transfer">("cash");
+  const [copied, setCopied] = useState(false);
   const { settings, update, toggleFavorite, loaded } = useSettings(slug, {
     locale: "es",
     currency: restaurant.baseCurrency,
@@ -376,10 +381,25 @@ export default function MenuExperience({ restaurant, categories, products, table
       <div className={`sticky z-20 ${scrolled ? "top-[40px]" : "top-0"}`}>
         {/* Row 1: mesa label (if any) */}
         {table && (
-          <div className="flex items-center border-b bg-white/95 px-3 py-1 backdrop-blur">
+          <div className="flex items-center justify-between border-b bg-white/95 px-3 py-1 backdrop-blur">
             <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">
               🍽️ {T.tableNumber} {table}
             </span>
+            <button
+              onClick={async () => {
+                setShowBill(true);
+                setBillLoading(true);
+                try {
+                  const res = await fetch(`/api/table/bill?slug=${slug}&mesa=${table}`);
+                  const data = await res.json();
+                  setBill(data.bill ?? null);
+                } catch { setBill(null); }
+                finally { setBillLoading(false); }
+              }}
+              className="rounded-full bg-brand px-3 py-0.5 text-xs font-bold text-white active:scale-95"
+            >
+              💵 Mi cuenta
+            </button>
           </div>
         )}
 
@@ -559,6 +579,125 @@ export default function MenuExperience({ restaurant, categories, products, table
         enabled={caps.chatbot !== "none"}
         whatsapp={restaurant.brand.showWhatsappFloat !== false && restaurant.socials?.whatsapp ? restaurant.socials.whatsapp : undefined}
       />
+
+      {/* Mi cuenta modal */}
+      {showBill && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-t-2xl bg-white p-5 pb-8 shadow-2xl max-h-[85vh] overflow-y-auto space-y-4">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-neutral-900">Mi cuenta — Mesa {table}</h2>
+              <button onClick={() => { setShowBill(false); setBill(null); setBillPayMethod("cash"); setCopied(false); }} className="text-neutral-400 hover:text-neutral-600 text-xl">✕</button>
+            </div>
+
+            {billLoading && <p className="text-center text-sm text-neutral-500 py-6">Cargando tu cuenta…</p>}
+
+            {!billLoading && !bill && (
+              <p className="text-center text-sm text-neutral-500 py-6">No se encontró cuenta activa para esta mesa.</p>
+            )}
+
+            {!billLoading && bill && (() => {
+              const fmt = (n: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: bill.restaurant.currency ?? "MXN" }).format(n);
+              return (
+                <>
+                  {/* Desglose por persona */}
+                  <div className="space-y-3">
+                    {bill.people.map((p) => (
+                      <div key={p.eater} className="rounded-xl border border-neutral-100 p-3">
+                        <p className="text-xs font-bold uppercase tracking-wide text-neutral-500 mb-2">{p.eater}</p>
+                        {p.lines.map((l, i) => (
+                          <div key={i} className="flex justify-between text-sm py-0.5">
+                            <span className="text-neutral-700">{l.qty > 1 ? `${l.qty}× ` : ""}{l.name}</span>
+                            <span className="font-semibold">{fmt(l.unitPrice * l.qty)}</span>
+                          </div>
+                        ))}
+                        <div className="flex justify-between text-xs text-neutral-400 border-t mt-1 pt-1">
+                          <span>Subtotal</span><span>{fmt(p.subtotal)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Total */}
+                  <div className="flex justify-between rounded-xl bg-neutral-50 px-4 py-3">
+                    <span className="font-bold text-neutral-900">Total</span>
+                    <span className="text-xl font-bold text-brand">{fmt(bill.total)}</span>
+                  </div>
+
+                  {/* Método de pago */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">¿Cómo vas a pagar?</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([ { v: "cash" as const, label: "💵 Efectivo" }, { v: "card" as const, label: "💳 Tarjeta" }, { v: "transfer" as const, label: "📲 Transferencia" } ]).map((m) => (
+                        <button key={m.v} onClick={() => setBillPayMethod(m.v)}
+                          className={`rounded-xl border py-2 text-xs font-semibold transition-all ${billPayMethod === m.v ? "border-brand bg-brand/10 text-brand" : "border-neutral-200 text-neutral-600"}`}>
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Efectivo */}
+                  {billPayMethod === "cash" && (
+                    <div className="rounded-xl border border-neutral-100 bg-neutral-50 p-4 text-sm text-neutral-600">
+                      💵 Paga en efectivo con tu mesero o en caja. ¡Gracias!
+                    </div>
+                  )}
+
+                  {/* Tarjeta */}
+                  {billPayMethod === "card" && (
+                    <div className="rounded-xl border border-neutral-100 bg-neutral-50 p-4 text-sm text-neutral-600">
+                      💳 Solicita la terminal con tu mesero para pagar con tarjeta.
+                    </div>
+                  )}
+
+                  {/* Transferencia */}
+                  {billPayMethod === "transfer" && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-widest text-blue-700">📲 Datos para transferencia</p>
+                      {bill.restaurant.transfer?.bank || bill.restaurant.transfer?.holder || bill.restaurant.transfer?.clabe ? (
+                        <>
+                          {bill.restaurant.transfer?.bank && (
+                            <div className="flex justify-between text-sm">
+                              <span className="text-blue-600">Banco</span>
+                              <span className="font-semibold text-blue-900">{bill.restaurant.transfer.bank}</span>
+                            </div>
+                          )}
+                          {bill.restaurant.transfer?.holder && (
+                            <div className="flex justify-between text-sm">
+                              <span className="text-blue-600">Titular</span>
+                              <span className="font-semibold text-blue-900">{bill.restaurant.transfer.holder}</span>
+                            </div>
+                          )}
+                          {bill.restaurant.transfer?.clabe && (
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-blue-600">CLABE / Cuenta</span>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(bill.restaurant.transfer!.clabe!);
+                                  setCopied(true);
+                                  setTimeout(() => setCopied(false), 2000);
+                                }}
+                                className="font-mono font-bold text-blue-900 hover:text-blue-600 active:scale-95 flex items-center gap-1"
+                              >
+                                {bill.restaurant.transfer.clabe}
+                                <span className="text-xs">{copied ? "✅" : "📋"}</span>
+                              </button>
+                            </div>
+                          )}
+                          <p className="text-xs text-blue-500 pt-1">Toca el número para copiarlo</p>
+                        </>
+                      ) : (
+                        <p className="text-sm text-blue-600">El restaurante no tiene datos de transferencia configurados.</p>
+                      )}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
 
       {/* Sticky cart bar */}
       {cart.count > 0 && (
