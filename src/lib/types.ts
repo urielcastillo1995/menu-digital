@@ -230,6 +230,12 @@ export interface TableParticipant {
 
 export type TableSessionStatus = "reserved" | "open" | "ordered" | "closed";
 
+export interface PaidEater {
+  eater: string;
+  method: "cash" | "card" | "transfer";
+  paidAt: string;
+}
+
 export interface TableSession {
   id: string;
   restaurantId: string;
@@ -240,6 +246,7 @@ export interface TableSession {
   orderId?: string; // the latest combined order (legacy / convenience)
   orderIds: string[]; // one order per round sent to the kitchen
   history: TableItem[]; // every item sent across all rounds (forName = eater) — for the bill
+  paidEaters: PaidEater[]; // who has paid and how
   arrivalTime?: string; // for a "reserved" table: when the party is expected
   createdAt: string;
 }

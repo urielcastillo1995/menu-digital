@@ -51,6 +51,9 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
   const [closingMesa, setClosingMesa] = useState(false);
   const [mesaClosed, setMesaClosed] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "transfer">("cash");
+  // per-person payments: eater → method
+  const [paidMap, setPaidMap] = useState<Record<string, "cash" | "card" | "transfer">>({});
+  const [perPersonMethod, setPerPersonMethod] = useState<Record<string, "cash" | "card" | "transfer">>({});
   const [transferInfo, setTransferInfo] = useState<{ bank?: string; clabe?: string; holder?: string } | null>(null);
 
   const fmt = (n: number) => formatMoney(n, currency);
@@ -355,28 +358,58 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
       </div>
 
       {/* Bill modal */}
-      {showBill && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4">
-          <div className="my-4 w-full max-w-md rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
-              <h2 className="font-bold text-neutral-800">🧾 Cuenta — {selectedLabel}</h2>
-              <button onClick={() => setShowBill(false)} className="text-neutral-400 hover:text-neutral-700">✕</button>
-            </div>
-            <div className="p-5 space-y-4">
-              {billLoading && <p className="text-sm text-neutral-400 text-center py-6">Cargando cuenta…</p>}
+      {showBill && (() => {
+        const METHODS = [
+          { value: "cash" as const, label: "💵 Efectivo" },
+          { value: "card" as const, label: "💳 Tarjeta" },
+          { value: "transfer" as const, label: "📲 Transferencia" },
+        ];
+        const allPaid = bill ? bill.people.every((p) => paidMap[p.eater]) : false;
+        const splitMode = bill && bill.people.length > 1;
 
-              {!billLoading && bill && (
-                <>
-                  {/* Por persona */}
-                  {bill.people.length > 0 && (
-                    <div className="space-y-3">
-                      {bill.people.map((p) => (
-                        <div key={p.eater} className="rounded-xl border border-neutral-100 p-3">
+        const TransferBlock = ({ method }: { method?: string }) =>
+          method === "transfer" ? (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 space-y-1 mt-2">
+              <p className="text-xs font-bold uppercase tracking-widest text-blue-700">📲 Transferencia</p>
+              {transferInfo?.bank && <div className="flex justify-between text-xs"><span className="text-blue-600">Banco</span><span className="font-semibold text-blue-900">{transferInfo.bank}</span></div>}
+              {transferInfo?.holder && <div className="flex justify-between text-xs"><span className="text-blue-600">Titular</span><span className="font-semibold text-blue-900">{transferInfo.holder}</span></div>}
+              {transferInfo?.clabe && (
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-blue-600">CLABE</span>
+                  <button onClick={() => navigator.clipboard?.writeText(transferInfo!.clabe!)} className="font-mono font-bold text-blue-900 active:scale-95">{transferInfo.clabe} 📋</button>
+                </div>
+              )}
+              {!transferInfo?.clabe && !transferInfo?.bank && <p className="text-xs text-blue-600">Configura datos en <strong>Marca → Pagos</strong>.</p>}
+            </div>
+          ) : null;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4">
+            <div className="my-4 w-full max-w-md rounded-2xl bg-white shadow-xl">
+              <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
+                <h2 className="font-bold text-neutral-800">🧾 Cuenta — {selectedLabel}</h2>
+                <button onClick={() => { setShowBill(false); setPaidMap({}); setPerPersonMethod({}); }} className="text-neutral-400 hover:text-neutral-700">✕</button>
+              </div>
+              <div className="p-5 space-y-4">
+                {billLoading && <p className="text-sm text-neutral-400 text-center py-6">Cargando cuenta…</p>}
+
+                {!billLoading && bill && (
+                  <>
+                    {bill.people.length === 0 && (
+                      <p className="text-sm text-neutral-400 text-center py-4">Esta mesa no tiene consumos registrados.</p>
+                    )}
+
+                    {/* Por persona */}
+                    {bill.people.length > 0 && bill.people.map((p) => {
+                      const paid = !!paidMap[p.eater];
+                      const pMethod = perPersonMethod[p.eater] ?? "cash";
+                      return (
+                        <div key={p.eater} className={`rounded-xl border p-3 transition-all ${paid ? "border-emerald-200 bg-emerald-50" : "border-neutral-100"}`}>
                           <div className="flex justify-between mb-1">
-                            <span className="text-sm font-semibold">{p.eater}</span>
-                            <span className="text-sm font-bold text-[#E8552A]">{fmt(p.subtotal)}</span>
+                            <span className="text-sm font-semibold">{paid ? "✅ " : ""}{p.eater}</span>
+                            <span className={`text-sm font-bold ${paid ? "text-emerald-600" : "text-[#E8552A]"}`}>{fmt(p.subtotal)}</span>
                           </div>
-                          <ul className="space-y-0.5">
+                          <ul className="space-y-0.5 mb-2">
                             {p.lines.map((l, i) => (
                               <li key={i} className="flex justify-between text-xs text-neutral-500">
                                 <span>{l.qty}× {l.name}</span>
@@ -384,100 +417,80 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
                               </li>
                             ))}
                           </ul>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {bill.people.length === 0 && (
-                    <p className="text-sm text-neutral-400 text-center py-4">Esta mesa no tiene consumos registrados.</p>
-                  )}
-
-                  {/* Total */}
-                  <div className="rounded-xl bg-neutral-50 p-4 flex justify-between items-center">
-                    <span className="font-bold text-neutral-800">Total</span>
-                    <span className="text-2xl font-black text-[#E8552A]">{fmt(bill.total)}</span>
-                  </div>
-
-                  {/* Método de pago */}
-                  {!mesaClosed && (
-                    <div>
-                      <p className="text-xs font-semibold text-neutral-500 mb-2 uppercase tracking-wide">Método de pago</p>
-                      <div className="grid grid-cols-3 gap-2">
-                        {([
-                          { value: "cash", label: "💵 Efectivo" },
-                          { value: "card", label: "💳 Tarjeta" },
-                          { value: "transfer", label: "📲 Transferencia" },
-                        ] as const).map((m) => (
-                          <button
-                            key={m.value}
-                            onClick={() => setPaymentMethod(m.value)}
-                            className={`rounded-xl border py-2 text-xs font-semibold transition ${paymentMethod === m.value ? "border-[#E8552A] bg-orange-50 text-[#E8552A]" : "border-neutral-200 text-neutral-600 hover:border-neutral-300"}`}
-                          >
-                            {m.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Datos de transferencia */}
-                  {!mesaClosed && paymentMethod === "transfer" && (
-                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
-                      <p className="text-xs font-bold uppercase tracking-widest text-blue-700">📲 Datos para transferencia</p>
-                      {transferInfo?.bank || transferInfo?.holder || transferInfo?.clabe ? (
-                        <>
-                          {transferInfo.bank && (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-blue-600">Banco</span>
-                              <span className="font-semibold text-blue-900">{transferInfo.bank}</span>
-                            </div>
-                          )}
-                          {transferInfo.holder && (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-blue-600">Titular</span>
-                              <span className="font-semibold text-blue-900">{transferInfo.holder}</span>
-                            </div>
-                          )}
-                          {transferInfo.clabe && (
-                            <div className="flex justify-between items-center text-sm">
-                              <span className="text-blue-600">CLABE / Cuenta</span>
+                          {/* Cobro por persona (solo en modo split, no cerrado) */}
+                          {splitMode && !mesaClosed && !paid && (
+                            <div className="mt-2 space-y-2">
+                              <div className="grid grid-cols-3 gap-1">
+                                {METHODS.map((m) => (
+                                  <button key={m.value}
+                                    onClick={() => setPerPersonMethod((prev) => ({ ...prev, [p.eater]: m.value }))}
+                                    className={`rounded-lg border py-1.5 text-xs font-semibold transition ${pMethod === m.value ? "border-[#E8552A] bg-orange-50 text-[#E8552A]" : "border-neutral-200 text-neutral-500"}`}>
+                                    {m.label}
+                                  </button>
+                                ))}
+                              </div>
+                              <TransferBlock method={pMethod} />
                               <button
-                                onClick={() => navigator.clipboard?.writeText(transferInfo!.clabe!)}
-                                className="font-mono font-bold text-blue-900 hover:text-blue-600 active:scale-95"
-                                title="Toca para copiar"
-                              >
-                                {transferInfo.clabe} 📋
+                                onClick={() => setPaidMap((prev) => ({ ...prev, [p.eater]: pMethod }))}
+                                className="w-full rounded-xl bg-emerald-500 py-2 text-xs font-bold text-white active:scale-95">
+                                ✓ Cobrar a {p.eater}
                               </button>
                             </div>
                           )}
-                          <p className="text-xs text-blue-500">Toca el número para copiar</p>
-                        </>
-                      ) : (
-                        <p className="text-sm text-blue-600">Configura los datos de transferencia en <strong>Marca → Pagos</strong>.</p>
-                      )}
-                    </div>
-                  )}
+                          {splitMode && paid && (
+                            <p className="text-xs text-emerald-600 mt-1">Pagado con {paidMap[p.eater] === "cash" ? "efectivo" : paidMap[p.eater] === "card" ? "tarjeta" : "transferencia"}</p>
+                          )}
+                        </div>
+                      );
+                    })}
 
-                  {mesaClosed ? (
-                    <div className="rounded-xl bg-emerald-50 p-4 text-center text-sm font-semibold text-emerald-700">
-                      ✅ Mesa cerrada correctamente
+                    {/* Total */}
+                    <div className="rounded-xl bg-neutral-50 p-4 flex justify-between items-center">
+                      <span className="font-bold text-neutral-800">Total</span>
+                      <span className="text-2xl font-black text-[#E8552A]">{fmt(bill.total)}</span>
                     </div>
-                  ) : (
-                    <button
-                      onClick={closeMesa}
-                      disabled={closingMesa}
-                      className="w-full rounded-xl bg-[#E8552A] py-3 text-sm font-bold text-white disabled:opacity-60"
-                    >
-                      {closingMesa ? "Cerrando mesa…" : "✓ Cobrado — Cerrar mesa"}
-                    </button>
-                  )}
-                </>
-              )}
+
+                    {/* Modo cobro único (1 persona o todos cobrados en split) */}
+                    {!mesaClosed && (!splitMode || allPaid) && (
+                      <div className="space-y-3">
+                        {!splitMode && (
+                          <>
+                            <div>
+                              <p className="text-xs font-semibold text-neutral-500 mb-2 uppercase tracking-wide">Método de pago</p>
+                              <div className="grid grid-cols-3 gap-2">
+                                {METHODS.map((m) => (
+                                  <button key={m.value} onClick={() => setPaymentMethod(m.value)}
+                                    className={`rounded-xl border py-2 text-xs font-semibold transition ${paymentMethod === m.value ? "border-[#E8552A] bg-orange-50 text-[#E8552A]" : "border-neutral-200 text-neutral-600"}`}>
+                                    {m.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            <TransferBlock method={paymentMethod} />
+                          </>
+                        )}
+                        {splitMode && allPaid && (
+                          <p className="text-sm text-emerald-700 font-semibold text-center">✅ Todos los comensales han pagado</p>
+                        )}
+                        <button onClick={closeMesa} disabled={closingMesa}
+                          className="w-full rounded-xl bg-[#E8552A] py-3 text-sm font-bold text-white disabled:opacity-60">
+                          {closingMesa ? "Cerrando mesa…" : "✓ Cobrado — Cerrar mesa"}
+                        </button>
+                      </div>
+                    )}
+
+                    {mesaClosed && (
+                      <div className="rounded-xl bg-emerald-50 p-4 text-center text-sm font-semibold text-emerald-700">
+                        ✅ Mesa cerrada correctamente
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <div className="flex flex-col gap-3 lg:flex-row">
         {/* Left: menu picker */}

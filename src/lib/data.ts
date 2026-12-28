@@ -374,6 +374,7 @@ function mapTableSession(s: any): TableSession {
     partySize: s.party_size ?? 1, status: s.status ?? "open",
     participants: s.participants ?? [], orderId: s.order_id ?? undefined,
     orderIds: s.order_ids ?? [], history: s.history ?? [],
+    paidEaters: s.paid_eaters ?? [],
     arrivalTime: s.arrival_time ?? undefined,
     createdAt: s.created_at ?? new Date().toISOString(),
   };
@@ -425,7 +426,7 @@ export async function createTableSession(
   const session: TableSession = {
     id: genId("ts"), restaurantId, mesa,
     partySize: Math.max(1, partySize), status: "open",
-    participants: [participant], orderIds: [], history: [],
+    participants: [participant], orderIds: [], history: [], paidEaters: [],
     createdAt: new Date().toISOString(),
   };
   store().tableSessions.push(session);
@@ -465,7 +466,7 @@ export async function openTableFromOrder(
     id: genId("ts"), restaurantId: order.restaurantId, mesa: mesaId,
     partySize: Math.max(1, order.partySize ?? 1), status: reserve ? "reserved" : "open",
     participants: [participant], orderId: order.id,
-    orderIds: reserve ? [] : [order.id], history: reserve ? [] : items,
+    orderIds: reserve ? [] : [order.id], history: reserve ? [] : items, paidEaters: [],
     arrivalTime: reserve ? (order.pickupTime || undefined) : undefined,
     createdAt: new Date().toISOString(),
   };
