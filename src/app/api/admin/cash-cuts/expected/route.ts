@@ -13,15 +13,18 @@ export async function GET(req: NextRequest) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  // Sum cash payments from orders today
+  // Sum all orders today by payment method
   const { data: orders } = await admin
     .from("orders")
-    .select("total")
+    .select("total, payment_method")
     .eq("restaurant_id", restaurantId)
-    .eq("payment_method", "cash")
     .gte("created_at", today.toISOString());
 
-  const salesCash = (orders ?? []).reduce((sum: number, o: { total: number }) => sum + (o.total ?? 0), 0);
+  const allOrders = orders ?? [];
+  const salesCash = allOrders.filter((o: { payment_method: string }) => o.payment_method === "cash").reduce((s: number, o: { total: number }) => s + (o.total ?? 0), 0);
+  const salesCard = allOrders.filter((o: { payment_method: string }) => o.payment_method === "card").reduce((s: number, o: { total: number }) => s + (o.total ?? 0), 0);
+  const salesTransfer = allOrders.filter((o: { payment_method: string }) => o.payment_method === "transfer").reduce((s: number, o: { total: number }) => s + (o.total ?? 0), 0);
+  const salesTotal = allOrders.reduce((s: number, o: { total: number }) => s + (o.total ?? 0), 0);
 
   // Add today's opening fund (last apertura of the day)
   const { data: apertura } = await admin
@@ -37,5 +40,5 @@ export async function GET(req: NextRequest) {
   const fondoInicial = apertura?.counted_cash ?? 0;
   const expectedCash = fondoInicial + salesCash;
 
-  return NextResponse.json({ expectedCash, fondoInicial, salesCash });
+  return NextResponse.json({ expectedCash, fondoInicial, salesCash, salesCard, salesTransfer, salesTotal });
 }

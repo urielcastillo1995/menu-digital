@@ -188,6 +188,11 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
   const [denoms, setDenoms] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState("");
   const [expectedCash, setExpectedCash] = useState<number | null>(null);
+  const [salesCard, setSalesCard] = useState(0);
+  const [salesTransfer, setSalesTransfer] = useState(0);
+  const [salesCash, setSalesCash] = useState(0);
+  const [salesTotal, setSalesTotal] = useState(0);
+  const [fondoInicial, setFondoInicial] = useState(0);
   const [onlyTotal, setOnlyTotal] = useState(false);
   const [manualTotal, setManualTotal] = useState("");
   const [saving, setSaving] = useState(false);
@@ -199,7 +204,14 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
   useEffect(() => {
     fetch("/api/admin/cash-cuts/expected" + (restaurantId ? `?restaurantId=${restaurantId}` : ""))
       .then((r) => r.json())
-      .then((d) => setExpectedCash(d.expectedCash ?? 0))
+      .then((d) => {
+        setExpectedCash(d.expectedCash ?? 0);
+        setSalesCash(d.salesCash ?? 0);
+        setSalesCard(d.salesCard ?? 0);
+        setSalesTransfer(d.salesTransfer ?? 0);
+        setSalesTotal(d.salesTotal ?? 0);
+        setFondoInicial(d.fondoInicial ?? 0);
+      })
       .catch(() => setExpectedCash(0))
       .finally(() => setLoadingExpected(false));
 
@@ -370,10 +382,39 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
             </div>
           )}
 
-          {/* Resumen */}
+          {/* Desglose ventas por método */}
+          {!loadingExpected && salesTotal > 0 && (
+            <div className="rounded-xl border border-neutral-100 p-4 space-y-1">
+              <p className="text-xs font-bold uppercase tracking-widest text-neutral-500 mb-2">Ventas del día</p>
+              <div className="flex justify-between text-sm">
+                <span className="text-neutral-500">💵 Efectivo</span>
+                <span className="font-semibold">{fmt(salesCash)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-neutral-500">💳 Tarjeta</span>
+                <span className="font-semibold">{fmt(salesCard)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-neutral-500">📲 Transferencia</span>
+                <span className="font-semibold">{fmt(salesTransfer)}</span>
+              </div>
+              <div className="flex justify-between text-sm border-t border-neutral-100 pt-1 mt-1">
+                <span className="font-bold">Total ventas</span>
+                <span className="font-bold text-neutral-800">{fmt(salesTotal)}</span>
+              </div>
+              {fondoInicial > 0 && (
+                <div className="flex justify-between text-xs text-neutral-400 pt-1">
+                  <span>Fondo inicial (apertura)</span>
+                  <span>{fmt(fondoInicial)}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Resumen conteo de caja */}
           <div className="rounded-xl bg-neutral-50 p-4 space-y-1">
             <div className="flex justify-between text-sm">
-              <span className="text-neutral-500">Total contado</span>
+              <span className="text-neutral-500">Total contado en caja</span>
               <span className="font-bold text-neutral-800">{fmt(counted)}</span>
             </div>
             <div className="flex justify-between text-sm">

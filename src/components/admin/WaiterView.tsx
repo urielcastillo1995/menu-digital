@@ -50,6 +50,7 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
   const [billLoading, setBillLoading] = useState(false);
   const [closingMesa, setClosingMesa] = useState(false);
   const [mesaClosed, setMesaClosed] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "transfer">("cash");
 
   const fmt = (n: number) => formatMoney(n, currency);
 
@@ -71,7 +72,7 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
     await fetch("/api/admin/table-sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: session.id }),
+      body: JSON.stringify({ sessionId: session.id, paymentMethod }),
     });
     setClosingMesa(false);
     setMesaClosed(true);
@@ -395,6 +396,28 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
                     <span className="font-bold text-neutral-800">Total</span>
                     <span className="text-2xl font-black text-[#E8552A]">{fmt(bill.total)}</span>
                   </div>
+
+                  {/* Método de pago */}
+                  {!mesaClosed && (
+                    <div>
+                      <p className="text-xs font-semibold text-neutral-500 mb-2 uppercase tracking-wide">Método de pago</p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {([
+                          { value: "cash", label: "💵 Efectivo" },
+                          { value: "card", label: "💳 Tarjeta" },
+                          { value: "transfer", label: "📲 Transferencia" },
+                        ] as const).map((m) => (
+                          <button
+                            key={m.value}
+                            onClick={() => setPaymentMethod(m.value)}
+                            className={`rounded-xl border py-2 text-xs font-semibold transition ${paymentMethod === m.value ? "border-[#E8552A] bg-orange-50 text-[#E8552A]" : "border-neutral-200 text-neutral-600 hover:border-neutral-300"}`}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {mesaClosed ? (
                     <div className="rounded-xl bg-emerald-50 p-4 text-center text-sm font-semibold text-emerald-700">

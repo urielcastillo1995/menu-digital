@@ -45,8 +45,32 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await guard();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { sessionId, phone } = (await req.json()) as { sessionId: string; phone?: string | null };
+  const { sessionId, phone, paymentMethod } = (await req.json()) as { sessionId: string; phone?: string | null; paymentMethod?: string };
   if (!sessionId) return NextResponse.json({ error: "bad request" }, { status: 400 });
+
+  // Update payment_method on the session's orders
+  if (paymentMethod) {
+    try {
+      const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+      const { flags } = await import("@/lib/env");
+      if (flags.supabase) {
+        const db = getSupabaseAdmin();
+        if (db) {
+          // Get session mesa to find related orders
+          const { data: ts } = await db.from("table_sessions").select("mesa, restaurant_id").eq("id", sessionId).maybeSingle();
+          if (ts) {
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            await db.from("orders")
+              .update({ payment_method: paymentMethod })
+              .eq("restaurant_id", ts.restaurant_id)
+              .eq("table_label", ts.mesa)
+              .gte("created_at", today.toISOString());
+          }
+        }
+      }
+    } catch { /* non-fatal */ }
+  }
+
   const tableSession = await closeTableSession(sessionId);
 
   // Award loyalty stamp for dine-in when cashier provides customer phone
