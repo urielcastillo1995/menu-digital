@@ -10,17 +10,32 @@ export async function GET(req: NextRequest) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ expectedCash: 0 });
 
-  // Sum cash payments from orders today
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const { data } = await admin
+  // Sum cash payments from orders today
+  const { data: orders } = await admin
     .from("orders")
     .select("total")
     .eq("restaurant_id", restaurantId)
     .eq("payment_method", "cash")
     .gte("created_at", today.toISOString());
 
-  const expectedCash = (data ?? []).reduce((sum: number, o: { total: number }) => sum + (o.total ?? 0), 0);
-  return NextResponse.json({ expectedCash });
+  const salesCash = (orders ?? []).reduce((sum: number, o: { total: number }) => sum + (o.total ?? 0), 0);
+
+  // Add today's opening fund (last apertura of the day)
+  const { data: apertura } = await admin
+    .from("cash_cuts")
+    .select("counted_cash")
+    .eq("restaurant_id", restaurantId)
+    .eq("type", "apertura")
+    .gte("created_at", today.toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const fondoInicial = apertura?.counted_cash ?? 0;
+  const expectedCash = fondoInicial + salesCash;
+
+  return NextResponse.json({ expectedCash, fondoInicial, salesCash });
 }

@@ -34,6 +34,156 @@ interface Bill {
 const BILLETES = [1000, 500, 200, 100, 50, 20];
 const MONEDAS = [20, 10, 5, 2, 1, 0.5];
 
+function AperturaCajaModal({ restaurantId, currency, onClose }: { restaurantId?: string; currency: CurrencyCode; onClose: () => void }) {
+  const [denoms, setDenoms] = useState<Record<string, number>>({});
+  const [notes, setNotes] = useState("");
+  const [onlyTotal, setOnlyTotal] = useState(false);
+  const [manualTotal, setManualTotal] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const counted = onlyTotal
+    ? parseFloat(manualTotal) || 0
+    : [...BILLETES, ...MONEDAS].reduce((sum, d) => sum + d * (denoms[String(d)] || 0), 0);
+
+  const setDenom = (d: number, v: string) => {
+    const n = parseInt(v) || 0;
+    setDenoms((prev) => ({ ...prev, [String(d)]: n }));
+  };
+
+  async function handleSave() {
+    setSaving(true);
+    await fetch("/api/admin/cash-cuts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        restaurantId, notes, type: "apertura",
+        expectedCash: 0, countedCash: counted, denominations: denoms,
+      }),
+    });
+    setSaving(false);
+    setSaved(true);
+  }
+
+  const fmt = (n: number) => formatMoney(n, currency);
+
+  if (saved) return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl">
+        <div className="text-5xl mb-3">✅</div>
+        <p className="text-lg font-bold text-neutral-800">Caja abierta</p>
+        <p className="text-sm text-neutral-500 mt-1">Fondo inicial: <strong>{fmt(counted)}</strong></p>
+        <button onClick={onClose} className="mt-4 w-full rounded-xl bg-[#E8552A] py-2 text-sm font-semibold text-white">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4">
+      <div className="my-4 w-full max-w-lg rounded-2xl bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
+          <h2 className="font-bold text-neutral-800">📂 Apertura de Caja</h2>
+          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-700">✕</button>
+        </div>
+        <div className="p-5 space-y-5">
+          <p className="text-sm text-neutral-500">Registra el fondo inicial con el que se abre la caja.</p>
+
+          <label className="flex items-center gap-3 cursor-pointer select-none">
+            <div
+              onClick={() => setOnlyTotal((v) => !v)}
+              className={`relative h-6 w-11 rounded-full transition-colors ${onlyTotal ? "bg-[#E8552A]" : "bg-neutral-200"}`}
+            >
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${onlyTotal ? "translate-x-5" : "translate-x-0.5"}`} />
+            </div>
+            <span className="text-sm text-neutral-700">Capturar solo el total</span>
+          </label>
+
+          {onlyTotal ? (
+            <div>
+              <label className="block text-xs font-medium text-neutral-500 mb-1">Fondo inicial</label>
+              <input
+                type="number" min="0" step="0.01"
+                value={manualTotal}
+                onChange={(e) => setManualTotal(e.target.value)}
+                className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-[#E8552A]"
+                placeholder="0.00"
+              />
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-neutral-500 mb-2">Billetes</p>
+                <div className="space-y-2">
+                  {BILLETES.map((d) => (
+                    <div key={d} className="flex items-center gap-2">
+                      <span className="w-20 text-sm text-neutral-600">${d.toLocaleString()}</span>
+                      <span className="text-neutral-300">×</span>
+                      <input
+                        type="number" min="0"
+                        value={denoms[String(d)] ?? ""}
+                        onChange={(e) => setDenom(d, e.target.value)}
+                        className="w-16 rounded-lg border border-neutral-200 px-2 py-1 text-sm text-center focus:outline-none focus:ring-1 focus:ring-[#E8552A]"
+                        placeholder="0"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-neutral-500 mb-2">Monedas</p>
+                <div className="space-y-2">
+                  {MONEDAS.map((d) => (
+                    <div key={d} className="flex items-center gap-2">
+                      <span className="w-20 text-sm text-neutral-600">${d.toLocaleString()}</span>
+                      <span className="text-neutral-300">×</span>
+                      <input
+                        type="number" min="0"
+                        value={denoms[String(d)] ?? ""}
+                        onChange={(e) => setDenom(d, e.target.value)}
+                        className="w-16 rounded-lg border border-neutral-200 px-2 py-1 text-sm text-center focus:outline-none focus:ring-1 focus:ring-[#E8552A]"
+                        placeholder="0"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl bg-neutral-50 p-4">
+            <div className="flex justify-between text-sm">
+              <span className="font-semibold text-neutral-700">Fondo inicial</span>
+              <span className="font-bold text-lg text-[#E8552A]">{fmt(counted)}</span>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-neutral-500 mb-1">Notas opcionales</label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={2}
+              className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E8552A]"
+              placeholder="Observaciones…"
+            />
+          </div>
+
+          <div className="flex gap-3">
+            <button onClick={onClose} className="flex-1 rounded-xl border border-neutral-200 py-2 text-sm font-semibold text-neutral-600 hover:bg-neutral-50">
+              Cancelar
+            </button>
+            <button onClick={handleSave} disabled={saving} className="flex-1 rounded-xl bg-[#E8552A] py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {saving ? "Guardando…" : "Abrir caja"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: string; currency: CurrencyCode; onClose: () => void }) {
   const [denoms, setDenoms] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState("");
@@ -233,6 +383,7 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
   const [showQuickSale, setShowQuickSale] = useState(false);
   const [daySalesKey, setDaySalesKey] = useState(0);
   const [showCorte, setShowCorte] = useState(false);
+  const [showApertura, setShowApertura] = useState(false);
 
   const loadList = useCallback(async () => {
     try {
@@ -332,10 +483,16 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
           🛒 Venta rápida
         </button>
         <button
+          onClick={() => setShowApertura(true)}
+          className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm hover:bg-neutral-50"
+        >
+          📂 Apertura
+        </button>
+        <button
           onClick={() => setShowCorte(true)}
           className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm hover:bg-neutral-50"
         >
-          🏧 Corte de caja
+          🏧 Corte
         </button>
       </div>
       <DaySales key={daySalesKey} />
@@ -345,6 +502,12 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
         currency={currency}
         onClose={() => setShowQuickSale(false)}
         onSold={() => setDaySalesKey((k) => k + 1)}
+      />
+    )}
+    {showApertura && (
+      <AperturaCajaModal
+        currency={currency}
+        onClose={() => setShowApertura(false)}
       />
     )}
     {showCorte && (

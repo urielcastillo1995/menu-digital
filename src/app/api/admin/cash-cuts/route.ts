@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { restaurantId, notes, expectedCash, countedCash, denominations } = body;
+  const { restaurantId, notes, expectedCash, countedCash, denominations, type } = body;
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: "db unavailable" }, { status: 503 });
@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       counted_cash: countedCash ?? 0,
       difference,
       denominations: denominations ?? {},
+      type: type ?? "corte",
     })
     .select()
     .single();
