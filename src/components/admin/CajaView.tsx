@@ -41,6 +41,26 @@ function AperturaCajaModal({ restaurantId, currency, onClose }: { restaurantId?:
   const [manualTotal, setManualTotal] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [cajaYaAbierta, setCajaYaAbierta] = useState(false);
+  const [checkingCaja, setCheckingCaja] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/admin/cash-cuts" + (restaurantId ? `?restaurantId=${restaurantId}` : ""))
+      .then((r) => r.json())
+      .then((d) => {
+        const today = new Date().toDateString();
+        const cuts = (d.cuts ?? []) as { type?: string; created_at: string }[];
+        const todayCuts = cuts.filter((c) => new Date(c.created_at).toDateString() === today);
+        const lastApertura = todayCuts.find((c) => c.type === "apertura");
+        if (lastApertura) {
+          const lastAperturaTime = new Date(lastApertura.created_at).getTime();
+          const hasCorteAfter = todayCuts.some((c) => c.type !== "apertura" && new Date(c.created_at).getTime() > lastAperturaTime);
+          if (!hasCorteAfter) setCajaYaAbierta(true);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCheckingCaja(false));
+  }, [restaurantId]);
 
   const counted = onlyTotal
     ? parseFloat(manualTotal) || 0
@@ -66,6 +86,27 @@ function AperturaCajaModal({ restaurantId, currency, onClose }: { restaurantId?:
   }
 
   const fmt = (n: number) => formatMoney(n, currency);
+
+  if (checkingCaja) return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl">
+        <p className="text-sm text-neutral-500">Verificando estado de caja…</p>
+      </div>
+    </div>
+  );
+
+  if (cajaYaAbierta) return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl">
+        <div className="text-5xl mb-3">⚠️</div>
+        <p className="text-lg font-bold text-neutral-800">Ya hay una caja abierta</p>
+        <p className="text-sm text-neutral-500 mt-1">Cierra el turno actual haciendo un <strong>Corte de Caja</strong> antes de abrir una nueva.</p>
+        <button onClick={onClose} className="mt-4 w-full rounded-xl bg-neutral-800 py-2 text-sm font-semibold text-white">
+          Entendido
+        </button>
+      </div>
+    </div>
+  );
 
   if (saved) return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
