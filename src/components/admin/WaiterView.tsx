@@ -45,7 +45,44 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
   const searchRef = useRef<HTMLInputElement>(null);
   const [readyToast, setReadyToast] = useState<{ label: string; id: string } | null>(null);
 
+  const [showBill, setShowBill] = useState(false);
+  const [bill, setBill] = useState<{ people: { eater: string; subtotal: number; lines: { name: string; qty: number; unitPrice: number }[] }[]; total: number } | null>(null);
+  const [billLoading, setBillLoading] = useState(false);
+  const [closingMesa, setClosingMesa] = useState(false);
+  const [mesaClosed, setMesaClosed] = useState(false);
+
   const fmt = (n: number) => formatMoney(n, currency);
+
+  async function loadBill(sessionId: string) {
+    setBillLoading(true);
+    try {
+      const res = await fetch(`/api/admin/table-sessions/${sessionId}`);
+      if (res.ok) setBill(await res.json());
+    } finally {
+      setBillLoading(false);
+    }
+  }
+
+  async function closeMesa() {
+    if (!selectedMesa) return;
+    const session = sessions.find((s) => s.mesa === selectedMesa);
+    if (!session) return;
+    setClosingMesa(true);
+    await fetch("/api/admin/table-sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: session.id }),
+    });
+    setClosingMesa(false);
+    setMesaClosed(true);
+    setTimeout(async () => {
+      setShowBill(false);
+      setSelectedMesa(null);
+      setBill(null);
+      setMesaClosed(false);
+      await loadFloor();
+    }, 1500);
+  }
 
   const loadFloor = useCallback(async () => {
     const [sessRes, tabRes] = await Promise.all([
@@ -297,7 +334,87 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
             <p className="text-xs text-neutral-500">Mesa activa · {sessionByMesa.get(selectedMesa)!.rounds} ronda(s) enviadas</p>
           )}
         </div>
+        {sessionByMesa.has(selectedMesa) && (
+          <button
+            onClick={async () => {
+              const session = sessions.find((s) => s.mesa === selectedMesa);
+              if (session) {
+                setShowBill(true);
+                setBill(null);
+                await loadBill(session.id);
+              }
+            }}
+            className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-emerald-600"
+          >
+            💵 Cobrar mesa
+          </button>
+        )}
       </div>
+
+      {/* Bill modal */}
+      {showBill && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4">
+          <div className="my-4 w-full max-w-md rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
+              <h2 className="font-bold text-neutral-800">🧾 Cuenta — {selectedLabel}</h2>
+              <button onClick={() => setShowBill(false)} className="text-neutral-400 hover:text-neutral-700">✕</button>
+            </div>
+            <div className="p-5 space-y-4">
+              {billLoading && <p className="text-sm text-neutral-400 text-center py-6">Cargando cuenta…</p>}
+
+              {!billLoading && bill && (
+                <>
+                  {/* Por persona */}
+                  {bill.people.length > 0 && (
+                    <div className="space-y-3">
+                      {bill.people.map((p) => (
+                        <div key={p.eater} className="rounded-xl border border-neutral-100 p-3">
+                          <div className="flex justify-between mb-1">
+                            <span className="text-sm font-semibold">{p.eater}</span>
+                            <span className="text-sm font-bold text-[#E8552A]">{fmt(p.subtotal)}</span>
+                          </div>
+                          <ul className="space-y-0.5">
+                            {p.lines.map((l, i) => (
+                              <li key={i} className="flex justify-between text-xs text-neutral-500">
+                                <span>{l.qty}× {l.name}</span>
+                                <span>{fmt(l.unitPrice * l.qty)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {bill.people.length === 0 && (
+                    <p className="text-sm text-neutral-400 text-center py-4">Esta mesa no tiene consumos registrados.</p>
+                  )}
+
+                  {/* Total */}
+                  <div className="rounded-xl bg-neutral-50 p-4 flex justify-between items-center">
+                    <span className="font-bold text-neutral-800">Total</span>
+                    <span className="text-2xl font-black text-[#E8552A]">{fmt(bill.total)}</span>
+                  </div>
+
+                  {mesaClosed ? (
+                    <div className="rounded-xl bg-emerald-50 p-4 text-center text-sm font-semibold text-emerald-700">
+                      ✅ Mesa cerrada correctamente
+                    </div>
+                  ) : (
+                    <button
+                      onClick={closeMesa}
+                      disabled={closingMesa}
+                      className="w-full rounded-xl bg-[#E8552A] py-3 text-sm font-bold text-white disabled:opacity-60"
+                    >
+                      {closingMesa ? "Cerrando mesa…" : "✓ Cobrado — Cerrar mesa"}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 lg:flex-row">
         {/* Left: menu picker */}
