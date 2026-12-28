@@ -20,9 +20,14 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ cuts: data ?? [] });
 }
 
+const CAJA_ROLES = ["RESTAURANT_ADMIN", "SUPER_ADMIN"] as const;
+
 export async function POST(req: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!CAJA_ROLES.includes(session.role as typeof CAJA_ROLES[number])) {
+    return NextResponse.json({ error: "Solo el administrador puede abrir o cerrar caja" }, { status: 403 });
+  }
 
   const body = await req.json();
   const { restaurantId, notes, expectedCash, countedCash, denominations, type } = body;

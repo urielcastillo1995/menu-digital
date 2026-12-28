@@ -554,7 +554,8 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
   );
 }
 
-export default function CajaView({ restaurantName, slug, currency = "MXN" }: { restaurantName?: string; slug?: string; currency?: import("@/lib/types").CurrencyCode }) {
+export default function CajaView({ restaurantName, slug, currency = "MXN", userRole }: { restaurantName?: string; slug?: string; currency?: import("@/lib/types").CurrencyCode; userRole?: string }) {
+  const canManageCaja = userRole === "RESTAURANT_ADMIN" || userRole === "SUPER_ADMIN";
   const [rows, setRows] = useState<TableRow[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
@@ -664,18 +665,22 @@ export default function CajaView({ restaurantName, slug, currency = "MXN" }: { r
         >
           🛒 Venta rápida
         </button>
-        <button
-          onClick={() => setShowApertura(true)}
-          className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm hover:bg-neutral-50"
-        >
-          📂 Apertura
-        </button>
-        <button
-          onClick={() => setShowCorte(true)}
-          className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm hover:bg-neutral-50"
-        >
-          🏧 Corte
-        </button>
+        {canManageCaja && (
+          <>
+            <button
+              onClick={() => setShowApertura(true)}
+              className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm hover:bg-neutral-50"
+            >
+              📂 Apertura
+            </button>
+            <button
+              onClick={() => setShowCorte(true)}
+              className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm hover:bg-neutral-50"
+            >
+              🏧 Corte
+            </button>
+          </>
+        )}
       </div>
       <DaySales key={daySalesKey} />
     </div>
