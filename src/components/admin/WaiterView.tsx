@@ -51,6 +51,7 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
   const [closingMesa, setClosingMesa] = useState(false);
   const [mesaClosed, setMesaClosed] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "transfer">("cash");
+  const [transferInfo, setTransferInfo] = useState<{ bank?: string; clabe?: string; holder?: string } | null>(null);
 
   const fmt = (n: number) => formatMoney(n, currency);
 
@@ -164,13 +165,14 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
   useEffect(() => {
     if (!selectedMesa) return;
     setMenuLoading(true);
-    fetch("/api/admin/menu-items")
-      .then((r) => r.json())
-      .then((d) => {
-        setCategories(d.categories ?? []);
-        setProducts((d.products ?? []).filter((p: Product) => p.available !== false));
-      })
-      .finally(() => setMenuLoading(false));
+    Promise.all([
+      fetch("/api/admin/menu-items").then((r) => r.json()),
+      fetch("/api/admin/restaurant").then((r) => r.json()).catch(() => null),
+    ]).then(([menu, rest]) => {
+      setCategories(menu.categories ?? []);
+      setProducts((menu.products ?? []).filter((p: Product) => p.available !== false));
+      if (rest?.brand?.transfer) setTransferInfo(rest.brand.transfer);
+    }).finally(() => setMenuLoading(false));
     setTimeout(() => searchRef.current?.focus(), 150);
   }, [selectedMesa]);
 
@@ -416,6 +418,44 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
                           </button>
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {/* Datos de transferencia */}
+                  {!mesaClosed && paymentMethod === "transfer" && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-widest text-blue-700">📲 Datos para transferencia</p>
+                      {transferInfo?.bank || transferInfo?.holder || transferInfo?.clabe ? (
+                        <>
+                          {transferInfo.bank && (
+                            <div className="flex justify-between text-sm">
+                              <span className="text-blue-600">Banco</span>
+                              <span className="font-semibold text-blue-900">{transferInfo.bank}</span>
+                            </div>
+                          )}
+                          {transferInfo.holder && (
+                            <div className="flex justify-between text-sm">
+                              <span className="text-blue-600">Titular</span>
+                              <span className="font-semibold text-blue-900">{transferInfo.holder}</span>
+                            </div>
+                          )}
+                          {transferInfo.clabe && (
+                            <div className="flex justify-between items-center text-sm">
+                              <span className="text-blue-600">CLABE / Cuenta</span>
+                              <button
+                                onClick={() => navigator.clipboard?.writeText(transferInfo!.clabe!)}
+                                className="font-mono font-bold text-blue-900 hover:text-blue-600 active:scale-95"
+                                title="Toca para copiar"
+                              >
+                                {transferInfo.clabe} 📋
+                              </button>
+                            </div>
+                          )}
+                          <p className="text-xs text-blue-500">Toca el número para copiar</p>
+                        </>
+                      ) : (
+                        <p className="text-sm text-blue-600">Configura los datos de transferencia en <strong>Marca → Pagos</strong>.</p>
+                      )}
                     </div>
                   )}
 
