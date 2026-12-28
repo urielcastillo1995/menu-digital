@@ -200,8 +200,22 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
   const [loadingExpected, setLoadingExpected] = useState(true);
   const [activeTables, setActiveTables] = useState<string[]>([]);
   const [pendingOrders, setPendingOrders] = useState(0);
+  const [lastCut, setLastCut] = useState<{ counted_cash: number; expected_cash: number; difference: number; created_at: string; created_by?: string; notes?: string; type?: string } | null>(null);
+  const [forceNew, setForceNew] = useState(false);
 
   useEffect(() => {
+    // Check if there's already a corte today
+    fetch("/api/admin/cash-cuts" + (restaurantId ? `?restaurantId=${restaurantId}` : ""))
+      .then((r) => r.json())
+      .then((d) => {
+        const today = new Date().toDateString();
+        const todayCut = (d.cuts ?? []).find((c: { type?: string; created_at: string }) =>
+          c.type !== "apertura" && new Date(c.created_at).toDateString() === today
+        );
+        if (todayCut) setLastCut(todayCut);
+      })
+      .catch(() => {});
+
     fetch("/api/admin/cash-cuts/expected" + (restaurantId ? `?restaurantId=${restaurantId}` : ""))
       .then((r) => r.json())
       .then((d) => {
@@ -290,6 +304,41 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
         </div>
 
         <div className="p-5 space-y-5">
+          {/* Corte ya guardado hoy */}
+          {lastCut && !forceNew && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-bold text-emerald-800">✅ Corte guardado hoy</p>
+                  <span className="text-xs text-emerald-600">
+                    {new Date(lastCut.created_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
+                    {lastCut.created_by ? ` · ${lastCut.created_by}` : ""}
+                  </span>
+                </div>
+                <div className="space-y-1 text-sm">
+                  <div className="flex justify-between"><span className="text-emerald-700">Efectivo esperado</span><span className="font-semibold">{fmt(lastCut.expected_cash)}</span></div>
+                  <div className="flex justify-between"><span className="text-emerald-700">Total contado</span><span className="font-semibold">{fmt(lastCut.counted_cash)}</span></div>
+                  <div className="flex justify-between border-t border-emerald-200 pt-1 mt-1">
+                    <span className="font-bold">{lastCut.difference >= 0 ? "Sobrante" : "Faltante"}</span>
+                    <span className={`font-bold ${lastCut.difference >= 0 ? "text-emerald-700" : "text-red-600"}`}>
+                      {lastCut.difference >= 0 ? "+" : ""}{fmt(lastCut.difference)}
+                    </span>
+                  </div>
+                </div>
+                {lastCut.notes && <p className="text-xs text-emerald-600 italic">"{lastCut.notes}"</p>}
+              </div>
+              <button onClick={() => setForceNew(true)} className="w-full rounded-xl border border-neutral-200 py-2.5 text-sm font-semibold text-neutral-600 hover:bg-neutral-50">
+                + Registrar otro corte
+              </button>
+              <button onClick={onClose} className="w-full rounded-xl bg-[#E8552A] py-3 text-sm font-bold text-white">
+                Cerrar
+              </button>
+            </div>
+          )}
+
+          {/* Formulario de nuevo corte */}
+          {(!lastCut || forceNew) && <>
+
           {/* Toggle solo total */}
           <label className="flex items-center gap-3 cursor-pointer select-none">
             <div
@@ -450,6 +499,8 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
               {saving ? "Guardando…" : "Guardar corte"}
             </button>
           </div>
+
+          </>}
         </div>
       </div>
     </div>
