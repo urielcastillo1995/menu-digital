@@ -23,6 +23,7 @@ export const SECTIONS = [
   { key: "staff", href: "/admin/staff", label: "Personal", icon: "👥" },
   { key: "subscription", href: "/admin/subscription", label: "Suscripción", icon: "💳" },
   { key: "compras", href: "/admin/compras", label: "Compras", icon: "🛒" },
+  { key: "inventario", href: "/admin/inventario", label: "Inventario", icon: "📦" },
 ] as const;
 
 export type SectionKey = (typeof SECTIONS)[number]["key"];
