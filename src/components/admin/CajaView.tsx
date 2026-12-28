@@ -204,15 +204,21 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
   const [forceNew, setForceNew] = useState(false);
 
   useEffect(() => {
-    // Check if there's already a corte today
+    // Check if there's already a corte today (after the last apertura)
     fetch("/api/admin/cash-cuts" + (restaurantId ? `?restaurantId=${restaurantId}` : ""))
       .then((r) => r.json())
       .then((d) => {
         const today = new Date().toDateString();
-        const todayCut = (d.cuts ?? []).find((c: { type?: string; created_at: string }) =>
-          c.type !== "apertura" && new Date(c.created_at).toDateString() === today
+        const cuts = (d.cuts ?? []) as { type?: string; created_at: string; counted_cash: number; expected_cash: number; difference: number; created_by?: string; notes?: string }[];
+        const todayCuts = cuts.filter((c) => new Date(c.created_at).toDateString() === today);
+        // Find the last apertura today
+        const lastApertura = todayCuts.find((c) => c.type === "apertura");
+        const lastAperturaTime = lastApertura ? new Date(lastApertura.created_at).getTime() : 0;
+        // Only show a previous corte if it was saved AFTER the last apertura
+        const todayCorte = todayCuts.find((c) =>
+          c.type !== "apertura" && new Date(c.created_at).getTime() > lastAperturaTime
         );
-        if (todayCut) setLastCut(todayCut);
+        if (todayCorte) setLastCut(todayCorte);
       })
       .catch(() => {});
 
