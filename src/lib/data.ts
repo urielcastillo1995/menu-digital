@@ -115,6 +115,8 @@ function mapProduct(p: any): Product {
     order: p.sort_order ?? 0, upsells: p.upsells ?? [],
     modifierGroups: p.modifier_groups ?? [],
     suggestAtCheckout: p.suggest_at_checkout ?? false,
+    inventoryItemId: p.inventory_item_id ?? null,
+    inventoryQty: p.inventory_qty ?? 1,
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -1074,6 +1076,8 @@ function productToRow(p: Product) {
     available: p.available, visible: p.visible ?? true, sort_order: p.order,
     upsells: p.upsells ?? [], modifier_groups: p.modifierGroups ?? [],
     suggest_at_checkout: p.suggestAtCheckout ?? false,
+    inventory_item_id: p.inventoryItemId ?? null,
+    inventory_qty: p.inventoryQty ?? 1,
   };
 }
 
@@ -1116,6 +1120,8 @@ export async function updateProduct(id: string, patch: Partial<Product>, restaur
       if (patch.upsells !== undefined) row.upsells = patch.upsells;
       if (patch.modifierGroups !== undefined) row.modifier_groups = patch.modifierGroups;
       if (patch.suggestAtCheckout !== undefined) row.suggest_at_checkout = patch.suggestAtCheckout;
+      if (patch.inventoryItemId !== undefined) row.inventory_item_id = patch.inventoryItemId;
+      if (patch.inventoryQty !== undefined) row.inventory_qty = patch.inventoryQty;
       if (patch.order !== undefined) row.sort_order = patch.order;
       if (Object.keys(row).length) {
         let q = admin.from("products").update(row).eq("id", id);

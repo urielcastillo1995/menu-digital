@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type {
   CurrencyCode, I18nText, ModifierGroup, ModifierOption, Product, UpsellOption,
 } from "@/lib/types";
@@ -41,6 +41,11 @@ export default function ProductEditor({
   const [translating, setTranslating] = useState(false);
   const [catQuery, setCatQuery] = useState("");
   const [catFocus, setCatFocus] = useState(false);
+  const [invItems, setInvItems] = useState<{ id: string; name: string; unit: string }[]>([]);
+
+  useEffect(() => {
+    fetch("/api/admin/inventory").then((r) => r.json()).then((d) => setInvItems(d.items ?? [])).catch(() => {});
+  }, []);
   const catMatches = catQuery.trim() ? searchCatalog(catQuery) : [];
 
   function pickCatalog(name: string) {
@@ -449,6 +454,40 @@ export default function ProductEditor({
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Inventory link */}
+        <div className="mt-4 rounded-xl border border-neutral-100 bg-neutral-50 p-4 space-y-3">
+          <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wide">📦 Inventario (opcional)</p>
+          <p className="text-xs text-neutral-400">Si vinculas este platillo, se descontará del inventario cada vez que se ordene.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1">Ingrediente del inventario</label>
+              <select
+                value={draft.inventoryItemId ?? ""}
+                onChange={(e) => set({ inventoryItemId: e.target.value || null })}
+                className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E8552A]"
+              >
+                <option value="">— Sin vincular —</option>
+                {invItems.map((i) => (
+                  <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-neutral-500 mb-1">Cantidad por porción</label>
+              <input
+                type="number" min="0.01" step="0.01"
+                value={draft.inventoryQty ?? 1}
+                onChange={(e) => set({ inventoryQty: parseFloat(e.target.value) || 1 })}
+                disabled={!draft.inventoryItemId}
+                className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#E8552A] disabled:opacity-40"
+              />
+            </div>
+          </div>
+          {draft.inventoryItemId && (
+            <p className="text-xs text-emerald-600">✓ Se descontarán <strong>{draft.inventoryQty ?? 1}</strong> {invItems.find(i => i.id === draft.inventoryItemId)?.unit ?? "unidades"} al ordenar este platillo.</p>
+          )}
         </div>
 
         <div className="mt-4 flex gap-2">

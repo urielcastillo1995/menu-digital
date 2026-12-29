@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/admin-auth";
 import { updateOrderStatus, deleteOrder, acceptOrderAdditions } from "@/lib/data";
 import type { OrderStatus } from "@/lib/types";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export async function PATCH(req: NextRequest) {
   const session = await getSession();
@@ -24,6 +25,34 @@ export async function PATCH(req: NextRequest) {
 
   if (status) {
     await updateOrderStatus(id, status, reason, etaNote);
+
+    // Deduct inventory when order moves to "preparing"
+    if (status === "preparing") {
+      const db = getSupabaseAdmin();
+      if (db) {
+        const { data: order } = await db.from("orders").select("restaurant_id, items").eq("id", id).single();
+        if (order?.items && Array.isArray(order.items)) {
+          for (const item of order.items as { productId?: string; quantity?: number }[]) {
+            if (!item.productId || !item.quantity) continue;
+            const { data: product } = await db.from("products").select("inventory_item_id, inventory_qty").eq("id", item.productId).maybeSingle();
+            if (!product?.inventory_item_id) continue;
+            const totalQty = (product.inventory_qty ?? 1) * item.quantity;
+            const { data: invItem } = await db.from("inventory_items").select("id, stock").eq("id", product.inventory_item_id).maybeSingle();
+            if (!invItem) continue;
+            const newStock = Math.max(0, (invItem.stock ?? 0) - totalQty);
+            await db.from("inventory_items").update({ stock: newStock, updated_at: new Date().toISOString() }).eq("id", invItem.id);
+            await db.from("inventory_movements").insert({
+              restaurant_id: order.restaurant_id,
+              item_id: invItem.id,
+              type: "salida",
+              quantity: totalQty,
+              notes: `Pedido #${id.slice(-6)}`,
+              created_by: "Sistema",
+            });
+          }
+        }
+      }
+    }
   }
   return NextResponse.json({ ok: true });
 }

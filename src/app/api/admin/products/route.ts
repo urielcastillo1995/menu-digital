@@ -34,6 +34,8 @@ export async function POST(req: NextRequest) {
     upsells: body.upsells ?? [],
     modifierGroups: (body.modifierGroups ?? []) as ModifierGroup[],
     suggestAtCheckout: body.suggestAtCheckout ?? false,
+    inventoryItemId: body.inventoryItemId ?? null,
+    inventoryQty: body.inventoryQty ?? 1,
   });
   return NextResponse.json({ product });
 }

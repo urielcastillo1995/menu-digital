@@ -191,6 +191,8 @@ export interface Product {
   upsells?: UpsellOption[]; // combos / extras offered at add-to-cart
   modifierGroups?: ModifierGroup[]; // grouped required/optional add-ons (like Rappi/Uber Eats)
   suggestAtCheckout?: boolean; // offer this product when the table asks for the bill
+  inventoryItemId?: string | null; // linked inventory_items.id (optional)
+  inventoryQty?: number; // units consumed per serving (default 1)
 }
 
 export type TableShape = "square" | "circle" | "rectangle";
