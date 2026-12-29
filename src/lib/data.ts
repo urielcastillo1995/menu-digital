@@ -1003,6 +1003,7 @@ export async function updateCategory(id: string, patch: Partial<Pick<Category, "
     if (patch.visible !== undefined) c.visible = patch.visible;
     if (patch.schedule !== undefined) c.schedule = patch.schedule;
     if (patch.layout !== undefined) c.layout = patch.layout;
+    if (patch.skipKitchen !== undefined) c.skipKitchen = patch.skipKitchen;
   }
   if (flags.supabase) {
     const admin = getSupabaseAdmin();
