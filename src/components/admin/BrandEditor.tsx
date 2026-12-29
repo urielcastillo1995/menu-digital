@@ -16,6 +16,7 @@ const TABS = [
   { id: "marketing",  label: "📣 Marketing" },
   { id: "horario",    label: "🕐 Horario" },
   { id: "sucursales", label: "🏢 Sucursales" },
+  { id: "kiosco",     label: "🖥️ Kiosco" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -86,6 +87,11 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
     cardProcessor: restaurant.brand.cardProcessor ?? "mercadopago",
     stripePublicKey: restaurant.brand.stripePublicKey ?? "",
     stripeSecret: "",
+    kioskEnabled: restaurant.brand.kiosk?.enabled ?? false,
+    kioskPayCounter: restaurant.brand.kiosk?.payAtCounter ?? true,
+    kioskPayCard: restaurant.brand.kiosk?.payByCard ?? false,
+    kioskTerminal: (restaurant.brand.kiosk?.terminalType ?? "clip") as "clip" | "mercadopago_point" | "other",
+    kioskTerminalNote: restaurant.brand.kiosk?.terminalNote ?? "",
   });
   const setDay = (day: (typeof WEEKDAYS)[number], patch: Partial<DayHours>) => {
     setHours((h) => ({ ...h, [day]: { ...h[day], ...patch } }));
@@ -144,6 +150,13 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
             promos: promos.filter(Boolean),
             enabledOrderTypes,
             pickupBonus: form.pickupBonus.trim() || undefined,
+            kiosk: {
+              enabled: form.kioskEnabled,
+              payAtCounter: form.kioskPayCounter,
+              payByCard: form.kioskPayCard,
+              terminalType: form.kioskTerminal,
+              terminalNote: form.kioskTerminalNote.trim() || undefined,
+            },
             fontFamily: theme.fontFamily,
             bgColor: theme.bgColor,
             cardBg: theme.cardBg,
@@ -580,6 +593,50 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
           ) : (
             <BranchesTab currentSlug={restaurant.slug} baseCurrency={restaurant.baseCurrency} />
           )
+        )}
+
+        {tab === "kiosco" && (
+          <div className="space-y-5">
+            <div>
+              <p className="mb-1 text-sm font-semibold text-neutral-700">Pantalla de kiosco (autoservicio)</p>
+              <p className="text-xs text-neutral-400 mb-3">El cliente pide en la tablet sin necesidad de un mesero. El enlace es: <code className="bg-neutral-100 px-1 rounded text-xs">{`${typeof window !== "undefined" ? window.location.origin : ""}/kiosk/${restaurant.slug}`}</code></p>
+              <PayToggle label="Habilitar kiosco" on={form.kioskEnabled} onToggle={() => set({ kioskEnabled: !form.kioskEnabled })} />
+            </div>
+            {form.kioskEnabled && (
+              <>
+                <div>
+                  <p className="mb-2 text-sm font-semibold text-neutral-700">Opciones de pago en kiosco</p>
+                  <div className="space-y-2">
+                    <PayToggle label="Pagar en caja (el cliente pasa a la caja a pagar)" on={form.kioskPayCounter} onToggle={() => set({ kioskPayCounter: !form.kioskPayCounter })} />
+                    <PayToggle label="Pagar con tarjeta / terminal física" on={form.kioskPayCard} onToggle={() => set({ kioskPayCard: !form.kioskPayCard })} />
+                  </div>
+                </div>
+                {form.kioskPayCard && (
+                  <div>
+                    <p className="mb-2 text-sm font-semibold text-neutral-700">Terminal física</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-500 mb-1">Tipo de terminal</label>
+                        <select value={form.kioskTerminal} onChange={(e) => set({ kioskTerminal: e.target.value as "clip" | "mercadopago_point" | "other" })}
+                          className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E8552A]/30">
+                          <option value="clip">Clip</option>
+                          <option value="mercadopago_point">Mercado Pago Point</option>
+                          <option value="other">Otra</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium text-neutral-500 mb-1">Instrucciones para el cliente al pagar con tarjeta</label>
+                        <input type="text" value={form.kioskTerminalNote}
+                          onChange={(e) => set({ kioskTerminalNote: e.target.value })}
+                          placeholder="Ej: Acércate a la caja y presenta tu tarjeta en la terminal"
+                          className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E8552A]/30" />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         )}
 
         {/* Save bar — hidden on sucursales tab */}

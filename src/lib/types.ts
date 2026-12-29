@@ -104,6 +104,13 @@ export interface Brand {
   manualClosedDate?: string; // ISO date (YYYY-MM-DD) of a one-day override closure; auto-expires next day
   enabledOrderTypes?: OrderType[]; // which order types appear in the diner cart (defaults to all 3 when absent)
   pickupBonus?: string; // optional incentive message shown when the diner selects pickup, e.g. "¡Te regalamos un refresco!"
+  kiosk?: {
+    enabled?: boolean;
+    payAtCounter?: boolean; // show "pay at counter" option
+    payByCard?: boolean;    // show physical terminal option
+    terminalType?: "clip" | "mercadopago_point" | "other"; // physical terminal brand
+    terminalNote?: string;  // instructions shown to customer when paying by card
+  };
 }
 
 /** A custom menu tag the owner can edit (diet, allergen or badge). Label in es. */
