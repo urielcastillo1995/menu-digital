@@ -1,11 +1,19 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import type { Restaurant, Category, Product } from "@/lib/types";
+import type { Restaurant, Category, Product, UpsellOption, ModifierGroup } from "@/lib/types";
 import { formatMoney } from "@/lib/currency";
 import { t } from "@/lib/i18n";
 
-interface CartItem { product: Product; qty: number; notes: string }
+interface CartItem {
+  product: Product;
+  qty: number;
+  notes: string;
+  upsellId?: string;
+  upsellName?: string;
+  upsellPrice?: number;
+  modifiers?: { groupId: string; groupName: string; optionId: string; optionName: string; price: number }[];
+}
 
 type Screen = "welcome" | "menu" | "cart" | "name" | "payment" | "confirm";
 type DineType = "dine_in" | "takeout";
@@ -26,18 +34,30 @@ export default function KioskExperience({
   const [ticketNumber, setTicketNumber] = useState<string>("");
   const [placing, setPlacing] = useState(false);
   const [customerName, setCustomerName] = useState("");
+  const [productModal, setProductModal] = useState<Product | null>(null);
   const catRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const primary = restaurant.brand.primaryColor || "#E8552A";
   const kiosk = restaurant.brand.kiosk ?? {};
   const fmt = (n: number) => formatMoney(n, restaurant.baseCurrency);
-  const cartTotal = cart.reduce((s, i) => s + i.qty * i.product.price, 0);
+  const itemUnitPrice = (item: CartItem) =>
+    item.product.price + (item.upsellPrice ?? 0) + (item.modifiers ?? []).reduce((s, m) => s + m.price, 0);
+  const cartTotal = cart.reduce((s, i) => s + i.qty * itemUnitPrice(i), 0);
   const cartCount = cart.reduce((s, i) => s + i.qty, 0);
 
-  function addToCart(product: Product) {
+  function addToCart(product: Product, opts?: { qty?: number; notes?: string; upsellId?: string; upsellName?: string; upsellPrice?: number; modifiers?: CartItem["modifiers"] }) {
+    const hasUpsells = (product.upsells ?? []).length > 0;
+    const hasModifiers = (product.modifierGroups ?? []).length > 0;
+    if ((hasUpsells || hasModifiers) && !opts) {
+      setProductModal(product);
+      return;
+    }
     setCart((c) => {
-      const idx = c.findIndex((i) => i.product.id === product.id);
-      if (idx >= 0) return c.map((i, j) => j === idx ? { ...i, qty: i.qty + 1 } : i);
-      return [...c, { product, qty: 1, notes: "" }];
+      // If no modifiers/upsells, group identical products together
+      if (!opts?.upsellId && !opts?.modifiers?.length) {
+        const idx = c.findIndex((i) => i.product.id === product.id && !i.upsellId && !i.modifiers?.length);
+        if (idx >= 0) return c.map((i, j) => j === idx ? { ...i, qty: i.qty + (opts?.qty ?? 1) } : i);
+      }
+      return [...c, { product, qty: opts?.qty ?? 1, notes: opts?.notes ?? "", upsellId: opts?.upsellId, upsellName: opts?.upsellName, upsellPrice: opts?.upsellPrice, modifiers: opts?.modifiers }];
     });
   }
 
@@ -55,7 +75,14 @@ export default function KioskExperience({
           slug: restaurant.slug,
           type: dineType,
           tipPercent: 0,
-          items: cart.map((i) => ({ productId: i.product.id, name: t(i.product.name, "es"), qty: i.qty, notes: i.notes })),
+          items: cart.map((i) => ({
+            productId: i.product.id,
+            name: t(i.product.name, "es") + (i.upsellName ? ` · ${i.upsellName}` : ""),
+            qty: i.qty,
+            notes: i.notes,
+            upsellId: i.upsellId,
+            modifiers: i.modifiers,
+          })),
           tableLabel: "Kiosco",
           customerName: customerName.trim() || (dineType === "takeout" ? "Para llevar" : "Comer aquí"),
           paymentMethod: payMethod === "counter" ? "cash" : "card",
@@ -268,14 +295,16 @@ export default function KioskExperience({
               )}
               <div className="flex-1">
                 <p className="text-lg font-bold text-neutral-800">{t(item.product.name, "es")}</p>
-                <p className="text-base font-semibold" style={{ color: primary }}>{fmt(item.product.price)}</p>
+                <p className="text-base font-semibold" style={{ color: primary }}>{fmt(itemUnitPrice(item))}</p>
+              {item.upsellName && <p className="text-xs text-neutral-400">{item.upsellName}</p>}
+              {(item.modifiers ?? []).map((m) => <p key={m.optionId} className="text-xs text-neutral-400">{m.optionName}{m.price > 0 ? ` +${fmt(m.price)}` : ""}</p>)}
               </div>
               <div className="flex items-center gap-3">
                 <button onClick={() => changeQty(item.product.id, -1)} className="h-10 w-10 rounded-full bg-neutral-100 text-xl font-bold hover:bg-neutral-200">−</button>
                 <span className="text-xl font-black w-6 text-center">{item.qty}</span>
                 <button onClick={() => changeQty(item.product.id, 1)} className="h-10 w-10 rounded-full text-xl font-bold text-white" style={{ background: primary }}>+</button>
               </div>
-              <p className="w-20 text-right text-lg font-black text-neutral-800">{fmt(item.qty * item.product.price)}</p>
+              <p className="w-20 text-right text-lg font-black text-neutral-800">{fmt(item.qty * itemUnitPrice(item))}</p>
             </div>
           ))}
         </div>
@@ -376,7 +405,12 @@ export default function KioskExperience({
                         {t(product.description, "es") && (
                           <p className="mt-1 text-xs text-neutral-400 line-clamp-2">{t(product.description, "es")}</p>
                         )}
-                        <p className="mt-auto pt-2 text-base font-black" style={{ color: primary }}>{fmt(product.price)}</p>
+                        <div className="mt-auto pt-2 flex items-center justify-between gap-2">
+                          <p className="text-base font-black" style={{ color: primary }}>{fmt(product.price)}</p>
+                          {((product.upsells ?? []).length > 0 || (product.modifierGroups ?? []).length > 0) && (
+                            <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">opciones</span>
+                          )}
+                        </div>
                       </div>
                     </button>
                   );
@@ -395,6 +429,163 @@ export default function KioskExperience({
           </button>
         </div>
       )}
+
+      {/* Product modal (upsells + modifiers) */}
+      {productModal && (
+        <KioskProductModal
+          product={productModal}
+          primary={primary}
+          fmt={fmt}
+          onClose={() => setProductModal(null)}
+          onAdd={(opts) => {
+            addToCart(productModal, opts);
+            setProductModal(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function KioskProductModal({
+  product, primary, fmt, onClose, onAdd,
+}: {
+  product: Product;
+  primary: string;
+  fmt: (n: number) => string;
+  onClose: () => void;
+  onAdd: (opts: { qty: number; notes: string; upsellId?: string; upsellName?: string; upsellPrice?: number; modifiers?: { groupId: string; groupName: string; optionId: string; optionName: string; price: number }[] }) => void;
+}) {
+  const upsells = product.upsells ?? [];
+  const modifierGroups = product.modifierGroups ?? [];
+  const [selectedUpsell, setSelectedUpsell] = useState<UpsellOption | null>(null);
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string[]>>({});
+  const [note, setNote] = useState("");
+  const [qty, setQty] = useState(1);
+
+  const modifierExtra = modifierGroups.flatMap((g) =>
+    (selectedOptions[g.id] ?? []).map((oid) => g.options.find((o) => o.id === oid)?.price ?? 0)
+  ).reduce((s, v) => s + v, 0);
+
+  const unitPrice = product.price + (selectedUpsell?.price ?? 0) + modifierExtra;
+
+  const allRequired = modifierGroups.every((g) => {
+    if (!g.required) return true;
+    return (selectedOptions[g.id] ?? []).length >= g.min;
+  });
+  const canAdd = allRequired;
+
+  function toggleOption(group: ModifierGroup, optId: string) {
+    setSelectedOptions((prev) => {
+      const cur = prev[group.id] ?? [];
+      if (group.max === 1) return { ...prev, [group.id]: cur[0] === optId ? [] : [optId] };
+      const next = cur.includes(optId) ? cur.filter((x) => x !== optId) : [...cur, optId];
+      if (next.length > group.max) next.shift();
+      return { ...prev, [group.id]: next };
+    });
+  }
+
+  function handleConfirm() {
+    const modifiers = modifierGroups.flatMap((g) =>
+      (selectedOptions[g.id] ?? []).map((oid) => {
+        const opt = g.options.find((o) => o.id === oid)!;
+        return { groupId: g.id, groupName: t(g.name, "es"), optionId: oid, optionName: t(opt.name, "es"), price: opt.price ?? 0 };
+      })
+    );
+    onAdd({ qty, notes: note, upsellId: selectedUpsell?.id, upsellName: selectedUpsell ? t(selectedUpsell.name, "es") : undefined, upsellPrice: selectedUpsell?.price, modifiers });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        {/* Product image */}
+        {product.imageUrl && (
+          <img src={product.imageUrl} alt={t(product.name, "es")} className="h-56 w-full object-cover rounded-t-3xl" />
+        )}
+        <div className="p-6 space-y-5">
+          <div>
+            <h2 className="text-2xl font-black text-neutral-800">{t(product.name, "es")}</h2>
+            {t(product.description, "es") && (
+              <p className="text-sm text-neutral-500 mt-1">{t(product.description, "es")}</p>
+            )}
+          </div>
+
+          {/* Upsells / combos */}
+          {upsells.length > 0 && (
+            <div>
+              <p className="text-sm font-bold text-neutral-700 mb-2 uppercase tracking-wide">¿Lo haces combo?</p>
+              <div className="space-y-2">
+                {upsells.map((u) => (
+                  <button
+                    key={u.id}
+                    onClick={() => setSelectedUpsell(selectedUpsell?.id === u.id ? null : u)}
+                    className="w-full flex items-center justify-between rounded-2xl border-2 px-4 py-3 text-left transition"
+                    style={{ borderColor: selectedUpsell?.id === u.id ? primary : "#e5e7eb", background: selectedUpsell?.id === u.id ? `${primary}10` : "white" }}
+                  >
+                    <span className="font-semibold text-neutral-800">{t(u.name, "es")}</span>
+                    <span className="font-black text-sm" style={{ color: primary }}>+{fmt(u.price)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Modifier groups */}
+          {modifierGroups.map((group) => (
+            <div key={group.id}>
+              <div className="flex items-center gap-2 mb-2">
+                <p className="text-sm font-bold text-neutral-700 uppercase tracking-wide">{t(group.name, "es")}</p>
+                {group.required && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-600">Requerido</span>}
+                {group.max > 1 && <span className="text-xs text-neutral-400">Elige hasta {group.max}</span>}
+              </div>
+              <div className="space-y-2">
+                {group.options.map((opt) => {
+                  const sel = (selectedOptions[group.id] ?? []).includes(opt.id);
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => toggleOption(group, opt.id)}
+                      className="w-full flex items-center justify-between rounded-2xl border-2 px-4 py-3 text-left transition"
+                      style={{ borderColor: sel ? primary : "#e5e7eb", background: sel ? `${primary}10` : "white" }}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="text-lg">{sel ? "✅" : (group.max === 1 ? "⭕" : "⬜")}</span>
+                        <span className="font-semibold text-neutral-800">{t(opt.name, "es")}</span>
+                      </div>
+                      {opt.price ? <span className="text-sm font-bold" style={{ color: primary }}>+{fmt(opt.price)}</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {/* Notes */}
+          <div>
+            <p className="text-sm font-semibold text-neutral-500 mb-1">Nota especial (opcional)</p>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2}
+              placeholder="Sin cebolla, extra salsa…"
+              className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:outline-none" />
+          </div>
+
+          {/* Qty + Add */}
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 rounded-xl border border-neutral-200 px-3 py-2">
+              <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="text-2xl font-bold text-neutral-500 w-8">−</button>
+              <span className="text-xl font-black w-6 text-center">{qty}</span>
+              <button onClick={() => setQty((q) => q + 1)} className="text-2xl font-bold w-8" style={{ color: primary }}>+</button>
+            </div>
+            <button
+              onClick={handleConfirm}
+              disabled={!canAdd}
+              className="flex-1 rounded-2xl py-4 text-lg font-black text-white disabled:opacity-40 transition-opacity"
+              style={{ background: primary }}
+            >
+              Agregar — {fmt(unitPrice * qty)}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
