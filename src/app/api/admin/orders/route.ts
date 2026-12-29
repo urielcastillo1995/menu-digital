@@ -32,11 +32,11 @@ export async function PATCH(req: NextRequest) {
       if (db) {
         const { data: order } = await db.from("orders").select("restaurant_id, items").eq("id", id).single();
         if (order?.items && Array.isArray(order.items)) {
-          for (const item of order.items as { productId?: string; quantity?: number }[]) {
-            if (!item.productId || !item.quantity) continue;
+          for (const item of order.items as { productId?: string; qty?: number }[]) {
+            if (!item.productId || !item.qty) continue;
             const { data: product } = await db.from("products").select("inventory_item_id, inventory_qty").eq("id", item.productId).maybeSingle();
             if (!product?.inventory_item_id) continue;
-            const totalQty = (product.inventory_qty ?? 1) * item.quantity;
+            const totalQty = (product.inventory_qty ?? 1) * item.qty;
             const { data: invItem } = await db.from("inventory_items").select("id, stock").eq("id", product.inventory_item_id).maybeSingle();
             if (!invItem) continue;
             const newStock = Math.max(0, (invItem.stock ?? 0) - totalQty);
