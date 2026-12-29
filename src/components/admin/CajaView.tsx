@@ -21,7 +21,7 @@ function isReservationLate(arrivalTime: string | null | undefined): boolean {
 }
 
 interface TableRow { id: string; label: string; mesa: string; partySize: number; status: string; arrivalTime?: string | null; people: number; rounds: number; hasItems: boolean; }
-interface BillLine { name: string; qty: number; unitPrice: number; notes?: string; modifiers?: { groupName: string; optionName: string; price: number }[]; }
+interface BillLine { productId?: string; name: string; qty: number; unitPrice: number; notes?: string; modifiers?: { groupName: string; optionName: string; price: number }[]; }
 interface BillPerson { eater: string; subtotal: number; lines: BillLine[]; }
 interface Bill {
   table: { id: string; mesa: string; label: string; partySize: number; people: number; createdAt: string };
@@ -763,7 +763,7 @@ export default function CajaView({ restaurantName, slug, currency = "MXN", userR
                   </div>
                   <ul className="space-y-0.5 text-sm text-neutral-600">
                     {p.lines.map((l, i) => (
-                      <li key={i} className="flex justify-between gap-2">
+                      <li key={i} className="flex items-center justify-between gap-2">
                         <span className="min-w-0">
                           {l.qty}× {l.name}
                           {l.modifiers && l.modifiers.length > 0 && (
@@ -773,7 +773,23 @@ export default function CajaView({ restaurantName, slug, currency = "MXN", userR
                           )}
                           {l.notes ? <em className="text-neutral-400"> · {l.notes}</em> : null}
                         </span>
-                        <span className="shrink-0">{fmt(l.unitPrice * l.qty)}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span>{fmt(l.unitPrice * l.qty)}</span>
+                          <button
+                            onClick={async () => {
+                              if (!confirm(`¿Cancelar 1× ${l.name}?`)) return;
+                              await fetch(`/api/admin/table-sessions/${bill!.table.id}`, {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ productId: (l as BillLine & { productId?: string }).productId, forName: p.eater, qty: 1 }),
+                              });
+                              const res = await fetch(`/api/admin/table-sessions/${bill!.table.id}`);
+                              if (res.ok) setBill(await res.json());
+                            }}
+                            className="rounded px-1.5 py-0.5 text-xs text-red-400 hover:bg-red-50 hover:text-red-600"
+                            title="Cancelar este item"
+                          >✕</button>
+                        </div>
                       </li>
                     ))}
                   </ul>
