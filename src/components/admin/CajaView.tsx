@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { CancelRequest } from "@/lib/types";
 import QRCode from "qrcode";
 import { formatMoney } from "@/lib/currency";
 import type { CurrencyCode } from "@/lib/types";
@@ -25,6 +26,7 @@ interface BillLine { productId?: string; name: string; qty: number; unitPrice: n
 interface BillPerson { eater: string; subtotal: number; lines: BillLine[]; }
 interface Bill {
   table: { id: string; mesa: string; label: string; partySize: number; people: number; createdAt: string };
+  cancelRequests?: CancelRequest[];
   people: BillPerson[];
   total: number;
   customerPhone?: string | null;
@@ -732,6 +734,46 @@ export default function CajaView({ restaurantName, slug, currency = "MXN", userR
         {loadingBill && <p className="text-sm text-neutral-400">Cargando cuenta…</p>}
         {!loadingBill && bill && (
           <>
+            {/* Cancel requests from waiters */}
+            {(bill.cancelRequests ?? []).filter((r) => r.status === "pending").length > 0 && (
+              <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2">
+                <p className="text-sm font-bold text-amber-700">⚠️ Solicitudes de cancelación pendientes</p>
+                {(bill.cancelRequests ?? []).filter((r) => r.status === "pending").map((r) => (
+                  <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg bg-white border border-amber-100 px-3 py-2 text-sm">
+                    <span className="text-neutral-700">
+                      <strong>{r.requestedBy}</strong> solicita cancelar <strong>1× {r.productName}</strong> de {r.forName}
+                    </span>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        onClick={async () => {
+                          await fetch("/api/admin/cancel-request", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ sessionId: bill.table.id, requestId: r.id, action: "approve" }),
+                          });
+                          const res = await fetch(`/api/admin/table-sessions/${bill.table.id}`);
+                          if (res.ok) setBill(await res.json());
+                        }}
+                        className="rounded-lg bg-emerald-500 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-600"
+                      >✓ Aprobar</button>
+                      <button
+                        onClick={async () => {
+                          await fetch("/api/admin/cancel-request", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ sessionId: bill.table.id, requestId: r.id, action: "reject" }),
+                          });
+                          const res = await fetch(`/api/admin/table-sessions/${bill.table.id}`);
+                          if (res.ok) setBill(await res.json());
+                        }}
+                        className="rounded-lg border border-red-200 px-3 py-1 text-xs font-bold text-red-500 hover:bg-red-50"
+                      >✕ Rechazar</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-xl font-bold">{bill.table.label}</h2>

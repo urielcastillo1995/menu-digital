@@ -57,11 +57,26 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     } catch { /* non-critical */ }
   }
 
+  // Load cancel requests from Supabase (not in memory store)
+  let cancelRequests: import("@/lib/types").CancelRequest[] = [];
+  try {
+    const { getSupabaseAdmin: getSB } = await import("@/lib/supabase/server");
+    const { flags: f } = await import("@/lib/env");
+    if (f.supabase) {
+      const db = getSB();
+      if (db) {
+        const { data } = await db.from("table_sessions").select("cancel_requests").eq("id", id).single();
+        cancelRequests = (data?.cancel_requests ?? []) as import("@/lib/types").CancelRequest[];
+      }
+    }
+  } catch { /* non-critical */ }
+
   return NextResponse.json({
     table: { id: ts.id, mesa: ts.mesa, label, partySize: ts.partySize, people: ts.participants.length, createdAt: ts.createdAt },
     people,
     total,
     customerPhone,
+    cancelRequests,
     restaurant: { name: restaurant.name, phone: restaurant.phone ?? null, slug: restaurant.slug, currency: restaurant.baseCurrency },
   });
 }

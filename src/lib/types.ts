@@ -250,8 +250,20 @@ export interface TableSession {
   orderIds: string[]; // one order per round sent to the kitchen
   history: TableItem[]; // every item sent across all rounds (forName = eater) — for the bill
   paidEaters: PaidEater[]; // who has paid and how
+  cancelRequests?: CancelRequest[]; // waiter-requested cancellations pending caja approval
   arrivalTime?: string; // for a "reserved" table: when the party is expected
   createdAt: string;
+}
+
+export interface CancelRequest {
+  id: string; // unique request id
+  productId: string;
+  productName: string;
+  forName: string;
+  qty: number;
+  requestedBy: string; // waiter name
+  requestedAt: string;
+  status: "pending" | "approved" | "rejected";
 }
 
 export interface OrderModifier {

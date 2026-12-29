@@ -411,9 +411,26 @@ export default function WaiterView({ currency = "MXN" }: { currency?: CurrencyCo
                           </div>
                           <ul className="space-y-0.5 mb-2">
                             {p.lines.map((l, i) => (
-                              <li key={i} className="flex justify-between text-xs text-neutral-500">
+                              <li key={i} className="flex items-center justify-between text-xs text-neutral-500 gap-1">
                                 <span>{l.qty}× {l.name}</span>
-                                <span>{fmt(l.unitPrice * l.qty)}</span>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <span>{fmt(l.unitPrice * l.qty)}</span>
+                                  {!mesaClosed && !paid && (
+                                    <button
+                                      onClick={async () => {
+                                        if (!confirm(`¿Solicitar cancelar 1× ${l.name}? Caja debe aprobar.`)) return;
+                                        await fetch("/api/admin/cancel-request", {
+                                          method: "POST",
+                                          headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ sessionId: sessions.find((s) => s.mesa === selectedMesa)?.id, productId: (l as { productId?: string }).productId, productName: l.name, forName: p.eater, qty: 1 }),
+                                        });
+                                        alert("Solicitud enviada. Espera aprobación de caja.");
+                                      }}
+                                      className="rounded px-1 py-0.5 text-red-400 hover:bg-red-50 hover:text-red-600"
+                                      title="Solicitar cancelación"
+                                    >✕</button>
+                                  )}
+                                </div>
                               </li>
                             ))}
                           </ul>
