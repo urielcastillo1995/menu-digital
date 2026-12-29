@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 
 interface CartItem { product: Product; qty: number; notes: string }
 
-type Screen = "welcome" | "menu" | "cart" | "payment" | "confirm";
+type Screen = "welcome" | "menu" | "cart" | "name" | "payment" | "confirm";
 type DineType = "dine_in" | "takeout";
 
 export default function KioskExperience({
@@ -25,6 +25,7 @@ export default function KioskExperience({
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [ticketNumber, setTicketNumber] = useState<string>("");
   const [placing, setPlacing] = useState(false);
+  const [customerName, setCustomerName] = useState("");
   const catRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const primary = restaurant.brand.primaryColor || "#E8552A";
   const kiosk = restaurant.brand.kiosk ?? {};
@@ -56,13 +57,14 @@ export default function KioskExperience({
           tipPercent: 0,
           items: cart.map((i) => ({ productId: i.product.id, name: t(i.product.name, "es"), qty: i.qty, notes: i.notes })),
           tableLabel: "Kiosco",
-          customerName: dineType === "takeout" ? "Para llevar" : "Comer aquí",
+          customerName: customerName.trim() || (dineType === "takeout" ? "Para llevar" : "Comer aquí"),
           paymentMethod: payMethod === "counter" ? "cash" : "card",
         }),
       });
       const data = await res.json();
-      const shortId = (data?.order?.id ?? data?.id ?? "").replace(/^o_/, "").toUpperCase().slice(-4);
-      setTicketNumber(shortId || "----");
+      const rawId: string = data?.orderId ?? data?.order?.id ?? data?.id ?? "";
+      const shortId = rawId.replace(/^o_/, "").toUpperCase().slice(-4);
+      setTicketNumber(shortId || "???");
       setOrderPlaced(true);
       setScreen("confirm");
     } finally {
@@ -74,6 +76,7 @@ export default function KioskExperience({
     setCart([]);
     setOrderPlaced(false);
     setTicketNumber("");
+    setCustomerName("");
     setDineType("dine_in");
     setScreen("welcome");
     setActiveCat(categories[0]?.id ?? "");
@@ -134,7 +137,9 @@ export default function KioskExperience({
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-8 bg-neutral-50 p-8 text-center">
         <div className="text-8xl">✅</div>
-        <h1 className="text-4xl font-black text-neutral-800">¡Pedido recibido!</h1>
+        <h1 className="text-4xl font-black text-neutral-800">
+          {customerName.trim() ? `¡Gracias, ${customerName.split(" ")[0]}!` : "¡Pedido recibido!"}
+        </h1>
         {ticketNumber && (
           <div className="rounded-2xl border-2 px-10 py-5 text-center" style={{ borderColor: primary }}>
             <p className="text-sm font-semibold text-neutral-500 uppercase tracking-widest mb-1">Tu número de orden</p>
@@ -153,6 +158,40 @@ export default function KioskExperience({
         <button onClick={reset} className="mt-4 rounded-2xl px-8 py-4 text-lg font-bold text-white" style={{ background: primary }}>
           Nuevo pedido
         </button>
+      </div>
+    );
+  }
+
+  if (screen === "name") {
+    return (
+      <div className="flex h-screen flex-col bg-neutral-50">
+        <header className="flex items-center gap-4 border-b bg-white px-8 py-5 shadow-sm">
+          <button onClick={() => setScreen("cart")} className="text-2xl text-neutral-400 hover:text-neutral-700">←</button>
+          <h1 className="text-2xl font-black text-neutral-800">¿Cómo te llamas?</h1>
+        </header>
+        <div className="flex flex-1 flex-col items-center justify-center gap-8 p-8">
+          <p className="text-lg text-neutral-500 text-center">Escribe tu nombre para que te avisemos cuando tu orden esté lista.</p>
+          <input
+            type="text"
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && customerName.trim()) setScreen("payment"); }}
+            placeholder="Tu nombre completo"
+            autoFocus
+            className="w-full max-w-md rounded-2xl border-2 border-neutral-200 px-6 py-5 text-2xl text-center font-semibold text-neutral-800 focus:outline-none focus:border-current"
+            style={{ '--tw-ring-color': primary } as React.CSSProperties}
+            onFocus={(e) => (e.target.style.borderColor = primary)}
+            onBlur={(e) => (e.target.style.borderColor = "#e5e7eb")}
+          />
+          <button
+            onClick={() => { if (customerName.trim()) setScreen("payment"); }}
+            disabled={!customerName.trim()}
+            className="w-full max-w-md rounded-2xl py-5 text-xl font-black text-white disabled:opacity-40 transition-opacity"
+            style={{ background: primary }}
+          >
+            Continuar al pago →
+          </button>
+        </div>
       </div>
     );
   }
@@ -246,8 +285,8 @@ export default function KioskExperience({
               <span className="text-xl font-semibold text-neutral-600">Total</span>
               <span className="text-3xl font-black" style={{ color: primary }}>{fmt(cartTotal)}</span>
             </div>
-            <button onClick={() => setScreen("payment")} className="w-full rounded-2xl py-5 text-xl font-black text-white" style={{ background: primary }}>
-              Continuar al pago →
+            <button onClick={() => setScreen("name")} className="w-full rounded-2xl py-5 text-xl font-black text-white" style={{ background: primary }}>
+              Continuar →
             </button>
           </div>
         )}
