@@ -23,6 +23,7 @@ export default function KioskExperience({
   const [activeCat, setActiveCat] = useState(categories[0]?.id ?? "");
   const [payMethod, setPayMethod] = useState<"counter" | "card">("counter");
   const [orderPlaced, setOrderPlaced] = useState(false);
+  const [ticketNumber, setTicketNumber] = useState<string>("");
   const [placing, setPlacing] = useState(false);
   const catRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const primary = restaurant.brand.primaryColor || "#E8552A";
@@ -46,22 +47,22 @@ export default function KioskExperience({
   async function placeOrder() {
     setPlacing(true);
     try {
-      await fetch("/api/orders", {
+      const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          restaurantSlug: restaurant.slug,
+          slug: restaurant.slug,
           type: dineType,
-          items: cart.map((i) => ({ productId: i.product.id, name: t(i.product.name, "es"), qty: i.qty, unitPrice: i.product.price, notes: i.notes })),
-          subtotal: cartTotal, tip: 0, deliveryFee: 0, total: cartTotal,
-          currency: restaurant.baseCurrency,
+          tipPercent: 0,
+          items: cart.map((i) => ({ productId: i.product.id, name: t(i.product.name, "es"), qty: i.qty, notes: i.notes })),
           tableLabel: "Kiosco",
-          customerName: "Kiosco",
+          customerName: dineType === "takeout" ? "Para llevar" : "Comer aquí",
           paymentMethod: payMethod === "counter" ? "cash" : "card",
-          paymentStatus: "pending",
-          source: "kiosk",
         }),
       });
+      const data = await res.json();
+      const shortId = (data?.order?.id ?? data?.id ?? "").replace(/^o_/, "").toUpperCase().slice(-4);
+      setTicketNumber(shortId || "----");
       setOrderPlaced(true);
       setScreen("confirm");
     } finally {
@@ -72,6 +73,7 @@ export default function KioskExperience({
   function reset() {
     setCart([]);
     setOrderPlaced(false);
+    setTicketNumber("");
     setDineType("dine_in");
     setScreen("welcome");
     setActiveCat(categories[0]?.id ?? "");
@@ -133,9 +135,15 @@ export default function KioskExperience({
       <div className="flex h-screen flex-col items-center justify-center gap-8 bg-neutral-50 p-8 text-center">
         <div className="text-8xl">✅</div>
         <h1 className="text-4xl font-black text-neutral-800">¡Pedido recibido!</h1>
+        {ticketNumber && (
+          <div className="rounded-2xl border-2 px-10 py-5 text-center" style={{ borderColor: primary }}>
+            <p className="text-sm font-semibold text-neutral-500 uppercase tracking-widest mb-1">Tu número de orden</p>
+            <p className="text-6xl font-black" style={{ color: primary }}>#{ticketNumber}</p>
+          </div>
+        )}
         <p className="text-xl text-neutral-500">
           {payMethod === "counter"
-            ? "Acércate a la caja para pagar y recoger tu orden."
+            ? "Muestra este número en caja para pagar y recoger tu orden."
             : (kiosk.terminalNote || "Presenta tu tarjeta al cajero para completar el pago.")}
         </p>
         <p className="text-base font-semibold rounded-xl px-4 py-2 bg-neutral-100 text-neutral-600">

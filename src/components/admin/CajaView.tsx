@@ -243,6 +243,8 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
   const [loadingExpected, setLoadingExpected] = useState(true);
   const [activeTables, setActiveTables] = useState<string[]>([]);
   const [pendingOrders, setPendingOrders] = useState(0);
+  const [kioskOrders, setKioskOrders] = useState<{ id: string; customerName?: string; total: number; items: { name: string; qty: number }[]; createdAt: string }[]>([]);
+  const [confirmingKiosk, setConfirmingKiosk] = useState<string | null>(null);
   const [lastCut, setLastCut] = useState<{ counted_cash: number; expected_cash: number; difference: number; created_at: string; created_by?: string; notes?: string; type?: string } | null>(null);
   const [forceNew, setForceNew] = useState(false);
 
@@ -289,14 +291,18 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
       })
       .catch(() => {});
 
-    // Check pending/preparing orders
+    // Check pending/preparing orders + kiosk orders
     fetch("/api/admin/orders/list")
       .then((r) => r.json())
       .then((d) => {
-        const open = (d.orders ?? []).filter((o: { status: string }) =>
+        const all = (d.orders ?? []) as { id: string; status: string; tableLabel?: string; customerName?: string; total: number; items: { name: string; qty: number }[]; createdAt: string }[];
+        const open = all.filter((o) =>
           ["pending", "pending_confirmation", "preparing"].includes(o.status)
         );
         setPendingOrders(open.length);
+        // Kiosk orders: pending_confirmation + tableLabel === "Kiosco"
+        const kiosk = all.filter((o) => o.status === "pending_confirmation" && o.tableLabel === "Kiosco");
+        setKioskOrders(kiosk);
       })
       .catch(() => {});
   }, [restaurantId]);
@@ -311,6 +317,17 @@ function CorteCajaModal({ restaurantId, currency, onClose }: { restaurantId?: st
     const n = parseInt(v) || 0;
     setDenoms((prev) => ({ ...prev, [String(d)]: n }));
   };
+
+  async function confirmKioskOrder(orderId: string) {
+    setConfirmingKiosk(orderId);
+    await fetch(`/api/admin/orders/${orderId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "received" }),
+    });
+    setKioskOrders((prev) => prev.filter((o) => o.id !== orderId));
+    setConfirmingKiosk(null);
+  }
 
   async function handleSave() {
     setSaving(true);
