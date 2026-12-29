@@ -168,6 +168,7 @@ export interface Category {
   visible?: boolean; // hide from the diner menu without deleting
   schedule?: { start: string; end: string } | null; // only visible in this time window (HH:MM); null = always
   layout?: CategoryLayout;
+  skipKitchen?: boolean; // items go straight to "ready" without passing through kitchen
 }
 
 export interface Product {

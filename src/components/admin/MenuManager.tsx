@@ -46,6 +46,14 @@ export default function MenuManager({
     });
   }
 
+  async function toggleSkipKitchen(id: string, skipKitchen: boolean) {
+    setCats((cur) => cur.map((c) => (c.id === id ? { ...c, skipKitchen } : c)));
+    await fetch("/api/admin/categories", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, skipKitchen }),
+    });
+  }
+
   // Re-seed from server after refresh.
   useEffect(() => { setCats(categories); }, [categories]);
   useEffect(() => { setProds(products); }, [products]);
@@ -208,6 +216,13 @@ export default function MenuManager({
                     <option value="carouselH">↔ Carrusel</option>
                     <option value="carousel3d">🎡 Arco 3D</option>
                   </select>
+                  <button
+                    onClick={() => toggleSkipKitchen(cat.id, !cat.skipKitchen)}
+                    title={cat.skipKitchen ? "Esta categoría salta cocina (toca para desactivar)" : "Activar: items van directo a Listo sin pasar por cocina"}
+                    className={`rounded-lg border px-2 py-1 text-xs font-semibold transition-colors ${cat.skipKitchen ? "border-blue-300 bg-blue-50 text-blue-600" : "border-neutral-200 bg-white text-neutral-400 hover:text-neutral-600"}`}
+                  >
+                    {cat.skipKitchen ? "🍹 Sin cocina" : "🍳 Cocina"}
+                  </button>
                   <button onClick={() => setSchedulingCat(cat)} className="text-neutral-400 hover:text-neutral-700" title="Horario de la categoría">⏰</button>
                   <button onClick={() => toggleCatVisible(cat.id, hidden)} className="text-neutral-400 hover:text-neutral-700" title={hidden ? "Mostrar" : "Ocultar"}>
                     {hidden ? "🙈" : "👁️"}

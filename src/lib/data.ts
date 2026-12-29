@@ -103,7 +103,7 @@ function mapRestaurant(r: any): Restaurant {
   };
 }
 function mapCategory(c: any): Category {
-  return { id: c.id, restaurantId: c.restaurant_id, name: c.name, order: c.sort_order, visible: c.visible ?? true, schedule: c.schedule ?? null, layout: c.layout ?? "grid" };
+  return { id: c.id, restaurantId: c.restaurant_id, name: c.name, order: c.sort_order, visible: c.visible ?? true, schedule: c.schedule ?? null, layout: c.layout ?? "grid", skipKitchen: c.skip_kitchen ?? false };
 }
 function mapProduct(p: any): Product {
   return {
@@ -995,7 +995,7 @@ export async function createCategory(restaurantId: string, name: I18nText): Prom
   return cat;
 }
 
-export async function updateCategory(id: string, patch: Partial<Pick<Category, "name" | "order" | "visible" | "schedule" | "layout">>, restaurantId?: string): Promise<void> {
+export async function updateCategory(id: string, patch: Partial<Pick<Category, "name" | "order" | "visible" | "schedule" | "layout" | "skipKitchen">>, restaurantId?: string): Promise<void> {
   const c = store().categories.find((x) => x.id === id);
   if (c) {
     if (patch.name !== undefined) c.name = patch.name;
@@ -1013,6 +1013,7 @@ export async function updateCategory(id: string, patch: Partial<Pick<Category, "
       if (patch.visible !== undefined) row.visible = patch.visible;
       if (patch.schedule !== undefined) row.schedule = patch.schedule;
       if (patch.layout !== undefined) row.layout = patch.layout;
+      if (patch.skipKitchen !== undefined) row.skip_kitchen = patch.skipKitchen;
       let q = admin.from("categories").update(row).eq("id", id);
       if (restaurantId) q = q.eq("restaurant_id", restaurantId);
       await q;
