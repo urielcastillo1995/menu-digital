@@ -15,7 +15,7 @@ interface CartItem {
   modifiers?: { groupId: string; groupName: string; optionId: string; optionName: string; price: number }[];
 }
 
-type Screen = "welcome" | "menu" | "cart" | "name" | "payment" | "confirm";
+type Screen = "welcome" | "menu" | "cart" | "name" | "payment" | "terminal" | "confirm";
 type DineType = "dine_in" | "takeout";
 
 export default function KioskExperience({
@@ -35,6 +35,9 @@ export default function KioskExperience({
   const [placing, setPlacing] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [productModal, setProductModal] = useState<Product | null>(null);
+  const [mpIntentId, setMpIntentId] = useState<string>("");
+  const [terminalState, setTerminalState] = useState<"waiting" | "processing" | "paid" | "error">("waiting");
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const catRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const primary = restaurant.brand.primaryColor || "#E8552A";
   const kiosk = restaurant.brand.kiosk ?? {};
@@ -99,11 +102,55 @@ export default function KioskExperience({
     }
   }
 
+  async function payWithMpPoint(orderId: string) {
+    const deviceId = kiosk.mpPointDeviceId ?? "";
+    if (!deviceId) return; // fallback: show confirmation as counter
+    setScreen("terminal");
+    setTerminalState("waiting");
+    const res = await fetch("/api/kiosk/mp-point", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: restaurant.slug, amount: cartTotal, orderId, deviceId }),
+    });
+    if (!res.ok) { setTerminalState("error"); return; }
+    const data = await res.json() as { intentId: string };
+    setMpIntentId(data.intentId);
+    // Poll every 3 seconds
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = setInterval(async () => {
+      const r = await fetch(`/api/kiosk/mp-point?intentId=${data.intentId}&slug=${restaurant.slug}`);
+      const d = await r.json() as { state: string };
+      if (d.state === "PROCESSED") {
+        clearInterval(pollRef.current!);
+        setTerminalState("paid");
+        setTimeout(() => setScreen("confirm"), 2000);
+      } else if (["ABANDONED", "ERROR", "CANCELED"].includes(d.state)) {
+        clearInterval(pollRef.current!);
+        setTerminalState("error");
+      } else if (d.state === "PROCESSING" || d.state === "ON_TERMINAL") {
+        setTerminalState("processing");
+      }
+    }, 3000);
+  }
+
+  async function cancelMpPoint() {
+    if (pollRef.current) clearInterval(pollRef.current);
+    if (mpIntentId && kiosk.mpPointDeviceId) {
+      await fetch(`/api/kiosk/mp-point?intentId=${mpIntentId}&slug=${restaurant.slug}&deviceId=${kiosk.mpPointDeviceId}`, { method: "DELETE" });
+    }
+    setMpIntentId("");
+    setTerminalState("waiting");
+    setScreen("payment");
+  }
+
   function reset() {
+    if (pollRef.current) clearInterval(pollRef.current);
     setCart([]);
     setOrderPlaced(false);
     setTicketNumber("");
     setCustomerName("");
+    setMpIntentId("");
+    setTerminalState("waiting");
     setDineType("dine_in");
     setScreen("welcome");
     setActiveCat(categories[0]?.id ?? "");
@@ -250,14 +297,53 @@ export default function KioskExperience({
             )}
             {showCard && (
               <button
-                onClick={() => { setPayMethod("card"); placeOrder(); }}
+                onClick={async () => {
+                  setPayMethod("card");
+                  const hasDevice = kiosk.terminalType === "mercadopago_point" && !!kiosk.mpPointDeviceId;
+                  if (hasDevice) {
+                    // Place order first, then trigger terminal
+                    setPlacing(true);
+                    const r = await fetch("/api/orders", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        slug: restaurant.slug,
+                        type: dineType,
+                        tipPercent: 0,
+                        source: "kiosk",
+                        customerName: customerName.trim(),
+                        items: cart.map((ci) => ({
+                          productId: ci.product.id,
+                          quantity: ci.qty,
+                          notes: ci.notes,
+                          upsellId: ci.upsellId,
+                          modifiers: ci.modifiers,
+                        })),
+                      }),
+                    });
+                    setPlacing(false);
+                    if (!r.ok) return;
+                    const data = await r.json() as { orderId?: string };
+                    const rawId = data?.orderId ?? "";
+                    const num = rawId.replace(/^o_/, "").replace(/-/g, "").slice(-6).toUpperCase();
+                    setTicketNumber(num);
+                    setOrderPlaced(true);
+                    payWithMpPoint(rawId);
+                  } else {
+                    placeOrder();
+                  }
+                }}
                 className="flex items-center gap-6 rounded-2xl border-2 bg-white p-6 shadow-sm hover:border-current transition-colors"
                 style={{ borderColor: payMethod === "card" ? primary : "#e5e7eb" }}
               >
                 <span className="text-5xl">💳</span>
                 <div className="text-left">
                   <p className="text-xl font-black text-neutral-800">Pagar con tarjeta</p>
-                  <p className="text-sm text-neutral-500">{kiosk.terminalNote || "Terminal disponible en caja"}</p>
+                  <p className="text-sm text-neutral-500">
+                    {kiosk.terminalType === "mercadopago_point" && kiosk.mpPointDeviceId
+                      ? "Paga directo en la terminal aquí mismo"
+                      : kiosk.terminalNote || "Terminal disponible en caja"}
+                  </p>
                 </div>
               </button>
             )}
@@ -273,6 +359,45 @@ export default function KioskExperience({
           </div>
           {placing && <p className="text-neutral-400 animate-pulse">Enviando pedido…</p>}
         </div>
+      </div>
+    );
+  }
+
+  if (screen === "terminal") {
+    const statusMap = {
+      waiting: { icon: "📡", text: "Enviando cobro a la terminal…", sub: "Espera un momento", color: "#6b7280" },
+      processing: { icon: "💳", text: "Presenta tu tarjeta en la terminal", sub: "Acerca, inserta o desliza tu tarjeta", color: primary },
+      paid: { icon: "✅", text: "¡Pago confirmado!", sub: "Preparando tu ticket…", color: "#16a34a" },
+      error: { icon: "❌", text: "No se pudo procesar el pago", sub: "Intenta de nuevo o paga en caja", color: "#dc2626" },
+    }[terminalState];
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-10 bg-neutral-50 p-8">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <span className="text-8xl">{statusMap.icon}</span>
+          <p className="text-3xl font-black text-neutral-800">{statusMap.text}</p>
+          <p className="text-lg text-neutral-500">{statusMap.sub}</p>
+          <p className="text-2xl font-black mt-4" style={{ color: primary }}>Total: {fmt(cartTotal)}</p>
+        </div>
+        {terminalState === "error" && (
+          <div className="flex gap-4 w-full max-w-sm">
+            <button onClick={() => setScreen("payment")} className="flex-1 rounded-2xl border-2 py-4 font-bold text-neutral-700">
+              ← Volver
+            </button>
+            <button onClick={() => { setScreen("confirm"); }} className="flex-1 rounded-2xl py-4 font-bold text-white" style={{ background: primary }}>
+              Pagar en caja
+            </button>
+          </div>
+        )}
+        {terminalState === "waiting" && (
+          <button onClick={cancelMpPoint} className="text-sm text-neutral-400 underline">
+            Cancelar y volver
+          </button>
+        )}
+        {terminalState === "processing" && (
+          <div className="w-16 h-2 rounded-full overflow-hidden bg-neutral-200">
+            <div className="h-full animate-pulse rounded-full" style={{ background: primary, width: "60%" }} />
+          </div>
+        )}
       </div>
     );
   }

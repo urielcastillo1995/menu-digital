@@ -92,6 +92,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
     kioskPayCard: restaurant.brand.kiosk?.payByCard ?? false,
     kioskTerminal: (restaurant.brand.kiosk?.terminalType ?? "clip") as "clip" | "mercadopago_point" | "other",
     kioskTerminalNote: restaurant.brand.kiosk?.terminalNote ?? "",
+    kioskMpDeviceId: restaurant.brand.kiosk?.mpPointDeviceId ?? "",
   });
   const setDay = (day: (typeof WEEKDAYS)[number], patch: Partial<DayHours>) => {
     setHours((h) => ({ ...h, [day]: { ...h[day], ...patch } }));
@@ -156,6 +157,7 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
               payByCard: form.kioskPayCard,
               terminalType: form.kioskTerminal,
               terminalNote: form.kioskTerminalNote.trim() || undefined,
+              mpPointDeviceId: form.kioskMpDeviceId.trim() || undefined,
             },
             fontFamily: theme.fontFamily,
             bgColor: theme.bgColor,
@@ -630,6 +632,24 @@ export default function BrandEditor({ restaurant, suggestionProducts = [], sugge
                           onChange={(e) => set({ kioskTerminalNote: e.target.value })}
                           placeholder="Ej: Acércate a la caja y presenta tu tarjeta en la terminal"
                           className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E8552A]/30" />
+                      </div>
+                      {form.kioskTerminal === "mercadopago_point" && (
+                        <div className="sm:col-span-2 rounded-xl border border-blue-100 bg-blue-50 p-4 space-y-3">
+                          <div>
+                            <p className="text-sm font-bold text-blue-800 mb-1">🔗 Integración automática con MP Point</p>
+                            <p className="text-xs text-blue-600">El cliente paga directo en la terminal sin ir a caja. Necesitas el <strong>Device ID</strong> de tu terminal desde el panel de Mercado Pago → Punto de venta.</p>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-neutral-500 mb-1">Device ID de la terminal MP Point</label>
+                            <input type="text" value={form.kioskMpDeviceId}
+                              onChange={(e) => set({ kioskMpDeviceId: e.target.value })}
+                              placeholder="PAX_A910__SMARTPOS123456"
+                              className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#E8552A]/30 font-mono" />
+                            <p className="mt-1 text-xs text-neutral-400">Si no tienes el Device ID, el cobro seguirá funcionando como "pagar en caja con tarjeta".</p>
+                          </div>
+                        </div>
+                      )}
+                      <div className="hidden">{/* spacer */}
                       </div>
                     </div>
                   </div>

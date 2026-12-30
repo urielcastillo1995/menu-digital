@@ -110,6 +110,7 @@ export interface Brand {
     payByCard?: boolean;    // show physical terminal option
     terminalType?: "clip" | "mercadopago_point" | "other"; // physical terminal brand
     terminalNote?: string;  // instructions shown to customer when paying by card
+    mpPointDeviceId?: string; // Mercado Pago Point device ID (from MP dashboard)
   };
 }
 
